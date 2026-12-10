@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 import numpy as np
 import pandas as pd
-from config import CACHE, DISPOSITIVO, MODELO_EMB, MODELO_LLM, PALABRAS_FRAGMENTO
+from config import CACHE, DATA, DISPOSITIVO, MODELO_EMB, MODELO_LLM, PALABRAS_FRAGMENTO
 from limpieza import es_espanol
 
 
@@ -67,20 +67,98 @@ def wikisource_indice(pagina):
     return "\n\n".join(wikisource(t) for t in titulos if ":" not in t)
 
 
+def _palabras(texto):
+    return len(texto.split())
+
+
+def _partir(texto, maximo):
+    """Parte un texto de más de `maximo` palabras en trozos parejos, sin perder nada.
+    Corta entre versos si es verso y entre oraciones si es prosa; una oración enorme, entre palabras."""
+    n = _palabras(texto)
+    if n <= maximo:
+        return [texto]
+    lineas = [l for l in texto.split("\n") if l.strip()]
+    if len(lineas) >= 4 and sum(map(len, lineas)) / len(lineas) < 55:         # verso: unidad = verso
+        unidades, junta = lineas, "\n"
+    else:                                                                      # prosa: unidad = oración
+        unidades, junta = [o for o in re.split(r"(?<=[.!?…;:»])\s+", texto) if o.strip()], " "
+    if any(_palabras(u) > maximo for u in unidades):                           # oración enorme: por palabras
+        unidades = [" ".join(texto.split()[i:i + maximo // 2]) for i in range(0, n, maximo // 2)]
+        junta = " "
+    meta = n / -(-n // maximo)                                                 # largo parejo de cada trozo
+    trozos, actual = [], []
+    for u in unidades:
+        if actual and _palabras(junta.join(actual + [u])) > maximo:
+            trozos.append(junta.join(actual)); actual = []
+        actual.append(u)
+        if _palabras(junta.join(actual)) >= meta:
+            trozos.append(junta.join(actual)); actual = []
+    if actual:
+        resto = junta.join(actual)
+        if trozos and _palabras(resto) < meta / 3:                             # resto corto: al anterior
+            trozos[-1] += junta + resto
+        else:
+            trozos.append(resto)
+    return trozos
+
+
+_MESES = set("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split())
+
+
+def _enlaces(pagina):
+    """Títulos de las páginas de obras (espacio principal) enlazadas desde una página."""
+    from bs4 import BeautifulSoup
+    sopa = BeautifulSoup(_wikisource_html(pagina), "html.parser")
+    titulos = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ").split("#")[0]
+                            for a in sopa.select("a[href^='/wiki/']"))
+    return [t for t in titulos if t and ":" not in t and t.lower() not in _MESES]   # sin calendarios
+
+
+def wikisource_autor(pagina, excluir=(), minimo_palabras=150):
+    """Obras enlazadas desde una página de autor (p. ej. "Autor:César Vallejo"), sin las de `excluir`
+    (prosa, cartas de otros, países, editoriales...; "Texto*" excluye todo lo que empiece así). Si una obra es un libro-índice (poco texto propio),
+    se leen sus poemas. Cada poema entra una sola vez aunque esté enlazado en dos lugares."""
+    prefijos = tuple(x[:-1] for x in excluir if x.endswith("*"))       # "Carta de*" = todo lo que empiece así
+    vistos, textos = {pagina, *excluir}, []
+
+    def leer(titulo, profundidad):
+        if titulo in vistos or (prefijos and titulo.startswith(prefijos)):
+            return
+        vistos.add(titulo)
+        try:
+            t = wikisource(titulo)
+        except Exception as e:                        # página que no existe o no se pudo leer
+            print(f"    (sin texto: {titulo}: {type(e).__name__})")
+            return
+        if len(t.split()) >= minimo_palabras:
+            textos.append(t)
+        elif profundidad:                             # libro-índice: sus poemas
+            for hijo in _enlaces(titulo):
+                leer(hijo, profundidad - 1)
+        elif len(t.split()) >= 20:                    # poema corto
+            textos.append(t)
+
+    for obra in _enlaces(pagina):
+        leer(obra, 1)
+    return "\n\n".join(textos)
+
+
 def fragmentar(texto, solo_espanol=True):
-    """Junta párrafos hasta tener entre PALABRAS_FRAGMENTO[0] y [1] palabras."""
+    """Junta párrafos hasta tener entre PALABRAS_FRAGMENTO[0] y [1] palabras.
+    Los párrafos más largos que el máximo NO se tiran: se parten en trozos (ver _partir)."""
     minimo, maximo = PALABRAS_FRAGMENTO
     frags, actual = [], []
     for p in (p.strip() for p in re.split(r"\n\s*\n", texto.replace("\r", ""))):
         if not p:
             continue
         actual.append(p)
-        n = sum(len(x.split()) for x in actual)
+        bloque = "\n\n".join(actual)
+        n = _palabras(bloque)
         if n >= minimo:
-            if n <= maximo:
-                frags.append("\n\n".join(actual))
+            frags += _partir(bloque, maximo)
             actual = []
-    return [f for f in frags if sum(c.isalpha() for c in f) / len(f) > 0.7       # sin índices ni notas
+    return [f for f in frags if _palabras(f) >= minimo // 2                     # sin restos sueltos
+            and sum(c.isalpha() for c in f) / len(f) > 0.7                      # sin índices ni notas
             and (es_espanol(f) or not solo_espanol)]
 
 
@@ -144,6 +222,17 @@ def traducir(textos, idioma):
     return [cache[k] for k in claves]
 
 
+# ====================== temas en uso ======================
+def lista_temas():
+    """Los temas que descubrió la red en el paso 4, del más grande al más chico."""
+    return [t["tema"] for t in json.loads((DATA / "temas.json").read_text(encoding="utf-8"))]
+
+
+def unitarios(M):
+    """Cada fila a largo 1."""
+    return M / np.linalg.norm(M, axis=-1, keepdims=True).clip(1e-9)
+
+
 # ====================== sesgo de longitud ======================
 def quitar_longitud(X, palabras):
     """Quita de cada vector la parte que solo cambia con el largo del texto (regresión lineal
@@ -151,8 +240,7 @@ def quitar_longitud(X, palabras):
     z = np.log(np.asarray(palabras, dtype=float).clip(1))
     z = (z - z.mean())[:, None]
     b = np.linalg.lstsq(z, X - X.mean(axis=0), rcond=None)[0]
-    Xr = X - z @ b
-    return Xr / np.linalg.norm(Xr, axis=1, keepdims=True).clip(1e-9)
+    return unitarios(X - z @ b)
 
 
 def sesgo_longitud(X, palabras, k=10):
