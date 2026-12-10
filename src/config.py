@@ -9,10 +9,14 @@ DOCUMENTO = Path.home() / "Documents/Lupus/Thoughts on Persistence.rtf"   # tu d
 
 # primeras líneas de carta que son encabezado (destinatario); solo esas se quitan del texto.
 # Viven en destinatarios.txt (uno por línea), fuera de git porque son nombres de personas reales.
-# Si le escribes a alguien nuevo, agrega ahí cómo encabezas su carta.
+# Si le escribes a alguien nuevo, agrega ahí cómo encabezas su carta. Si a una misma persona la
+# encabezas de varias formas, escribe "encabezado = nombre" (p. ej. "s. = sandra") para juntarlas.
 _LISTA = Path("destinatarios.txt")
-DESTINATARIOS = ({l.strip().lower() for l in _LISTA.read_text(encoding="utf-8").splitlines() if l.strip()}
-                 if _LISTA.exists() else set())
+DESTINATARIOS = {}                                       # encabezado -> nombre de la persona
+for _l in (_LISTA.read_text(encoding="utf-8").splitlines() if _LISTA.exists() else []):
+    _enc, _, _nombre = (x.strip().lower() for x in _l.partition("="))
+    if _enc:
+        DESTINATARIOS[_enc] = _nombre or _enc
 
 EXCLUIR = {"cancion"}            # tipos de tus textos que quedan fuera del análisis
 PESO_FORMA = 0.5                 # parecido = PESO_FORMA·forma + (1 - PESO_FORMA)·contenido

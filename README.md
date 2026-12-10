@@ -15,7 +15,8 @@ uv pip install -r requirements.txt
 
 Tus escritos no están en el repositorio: el paso 1 los lee de tu documento (`DOCUMENTO` en
 `src/config.py`). Los encabezados de carta que se quitan van en `destinatarios.txt`, uno por línea,
-también fuera del repositorio.
+también fuera del repositorio. Si a una persona la encabezas de varias formas, junta las variantes con
+`encabezado = nombre` (p. ej. `s. = sandra`).
 
 ## Cómo correrlo
 
