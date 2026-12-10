@@ -98,5 +98,5 @@ np.savez(DATA / "red.npz", W=W, rejilla=rejilla, region=region)
     [dict(tema=t, textos_tuyos=int((grupo[lupus] == g).sum())) for g, t in enumerate(temas)],
     ensure_ascii=False, indent=1), encoding="utf-8")
 
-conteo = pd.crosstab(df["tema"], np.where(lupus, "Lupus", "autores")).reindex(temas, fill_value=0)
+conteo = pd.crosstab(df["tema"], np.where(lupus, "Lupus", "autores")).reindex(temas, fill_value=0).rename_axis(columns=None)
 print(conteo[["autores", "Lupus"]].to_string())

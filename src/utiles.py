@@ -58,15 +58,6 @@ def wikisource(pagina):
     return "\n\n".join(b for b in bloques if b)
 
 
-def wikisource_indice(pagina):
-    """Todas las páginas enlazadas desde un índice (p. ej. cada poema de Las flores del mal)."""
-    from bs4 import BeautifulSoup
-    sopa = BeautifulSoup(_wikisource_html(pagina), "html.parser")
-    titulos = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ")
-                            for a in sopa.select("a[href^='/wiki/']"))
-    return "\n\n".join(wikisource(t) for t in titulos if ":" not in t)
-
-
 def _palabras(texto):
     return len(texto.split())
 
@@ -112,6 +103,11 @@ def _enlaces(pagina):
     titulos = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ").split("#")[0]
                             for a in sopa.select("a[href^='/wiki/']"))
     return [t for t in titulos if t and ":" not in t and t.lower() not in _MESES]   # sin calendarios
+
+
+def wikisource_indice(pagina):
+    """Todas las páginas enlazadas desde un índice (p. ej. cada poema de Las flores del mal)."""
+    return "\n\n".join(wikisource(t) for t in _enlaces(pagina))
 
 
 def wikisource_autor(pagina, excluir=(), minimo_palabras=150):
