@@ -20,7 +20,7 @@ también fuera del repositorio.
 ## Cómo correrlo
 
 ```bash
-for p in p1_cargar p2_explorar p3_espanol p4_temas p5_parecido p6_graficas; do python src/$p.py || break; done
+for p in p1_cargar p2_explorar p3_espanol p4_temas p5_parecido p6_graficas p7_tiempo; do python src/$p.py || break; done
 ```
 
 Desde `~/xlupusx`, con el entorno activo (`source .venv/bin/activate`), en orden:
@@ -33,6 +33,7 @@ Desde `~/xlupusx`, con el entorno activo (`source .venv/bin/activate`), en orden
 | 4 | `src/p4_temas.py` | Limpia, calcula embeddings, asigna un tema a cada texto y arma una muestra para que la revises | 1ª vez: ~2 min |
 | 5 | `src/p5_parecido.py` | Forma + contenido → parecido entre autores, en general y tema por tema, con intervalo de confianza | ~1 min |
 | 6 | `src/p6_graficas.py` | Gráficas: barras apiladas por tema, tablas de parecido (general y por tema) | segundos |
+| 7 | `src/p7_tiempo.py` | Tus temas y tus autores más cercanos periodo por periodo, con intervalos | ~15 s |
 
 Todo lo caro (descargas, traducciones, embeddings) se guarda en `data/cache/` y no se repite.
 Si cambias el catálogo o la forma de fragmentar, el paso 3 traduce de nuevo lo que no tenga en caché
@@ -50,6 +51,8 @@ mandan sobre lo automático, y el paso 4 te dice qué tanto acertó.
 - Va de −1 a 1 y es relativo al grupo de autores: 0 = como el promedio, negativo = más distinto que el promedio.
 - Cada parecido contigo trae un intervalo del 95% (bootstrap, `data/parecido_contigo_ic.csv`). Si cruza el 0,
   no se distingue del azar: en `figs/parecido_contigo_por_tema.png` esos salen en gris.
+- En el tiempo (paso 7) los meses se juntan en periodos de al menos `MIN_TEXTOS_PERIODO` textos, porque
+  casi todos tus textos son de 2025–2026. La fecha es la de la entrada en tu documento.
 - Un texto cuyos dos temas más probables quedan casi empatados (`MARGEN_DOBLE`) cuenta en los dos.
 
 ## Dónde cambiar cosas

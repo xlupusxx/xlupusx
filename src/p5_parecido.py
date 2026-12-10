@@ -16,6 +16,7 @@ solo por qué textos/fragmentos tocaron. Si cruza el 0, ese parecido no se disti
 
 Salidas: data/similitud.csv (combinada), data/similitud_contenido.csv, data/similitud_forma.csv
          data/similitud_por_tema.csv (formato largo: tema, autor_a, autor_b, parecido, n_a, n_b)
+         data/forma.npy (vector de forma de cada texto, mismo orden que textos.parquet)
          data/parecido_contigo_ic.csv (tema, autor, parecido, ic_bajo, ic_alto, claro, n_tuyos, n_autor)
 """
 import numpy as np
@@ -39,6 +40,7 @@ def texto_forma(r):
 R = pd.DataFrame([rasgos(texto_forma(r)) for r in df.itertuples()])
 Z = ((R - R.mean()) / R.std()).clip(-4, 4).fillna(0)
 F = quitar_longitud(Z.to_numpy() / np.linalg.norm(Z, axis=1, keepdims=True).clip(1e-9), df["palabras"])
+np.save(DATA / "forma.npy", F)                               # lo usa el paso 7
 
 # ---------- parecido entre autores ----------
 pf, pc = PESO_FORMA, 1 - PESO_FORMA
