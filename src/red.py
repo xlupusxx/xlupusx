@@ -1,0 +1,118 @@
+"""Red neuronal no supervisada: mapa autoorganizado (SOM, red de Kohonen) y temas que salen de él.
+
+La red es una rejilla de neuronas; cada una tiene un vector del mismo espacio que los embeddings.
+Al entrenar, cada texto "jala" hacia sí a la neurona que más se le parece (su BMU) y, con menos
+fuerza, a sus vecinas en la rejilla. Al final, textos parecidos caen en neuronas cercanas: un mapa.
+Nadie le dice a la red qué temas hay: los temas son regiones del mapa (grupos de neuronas vecinas
+y parecidas) y se nombran con las palabras que más distinguen a sus textos.
+"""
+import re
+from collections import Counter
+import numpy as np
+
+
+# ====================== el mapa ======================
+def entrenar_som(X, filas, cols, epocas=60, semilla=42):
+    """SOM por lotes (determinista). X: vectores de largo 1. Devuelve W (filas·cols × d)."""
+    rng = np.random.default_rng(semilla)
+    rejilla = np.array([(i, j) for i in range(filas) for j in range(cols)], dtype=float)
+    d2 = ((rejilla[:, None, :] - rejilla[None, :, :]) ** 2).sum(-1)     # distancia en la rejilla
+    W = X[rng.choice(len(X), filas * cols, replace=len(X) < filas * cols)].copy()
+    sigma0, sigma1 = max(filas, cols) / 2, 0.8
+    for e in range(epocas):
+        sigma = sigma0 * (sigma1 / sigma0) ** (e / max(epocas - 1, 1))   # el vecindario se encoge
+        bmu = np.argmax(X @ W.T, axis=1)
+        H = np.exp(-d2[bmu] / (2 * sigma ** 2))                          # textos × neuronas
+        W = (H.T @ X) / H.sum(0)[:, None].clip(1e-9)
+        W /= np.linalg.norm(W, axis=1, keepdims=True).clip(1e-9)
+    return W, rejilla
+
+
+def bmu(X, W):
+    return np.argmax(X @ W.T, axis=1)
+
+
+def error_topografico(X, W, rejilla):
+    """Fracción de textos cuya 1ª y 2ª neurona no son vecinas en la rejilla (0 = mapa ordenado)."""
+    orden = np.argsort(-(X @ W.T), axis=1)[:, :2]
+    return float(np.mean(np.abs(rejilla[orden[:, 0]] - rejilla[orden[:, 1]]).max(1) > 1))
+
+
+# ====================== temas = regiones del mapa ======================
+def silueta(X, etiquetas):
+    D = 1 - X @ X.T
+    s = []
+    for i, a in enumerate(etiquetas):
+        mismo = etiquetas == a
+        mismo[i] = False
+        if not mismo.any():
+            s.append(0.0); continue
+        dentro = D[i, mismo].mean()
+        fuera = min(D[i, etiquetas == b].mean() for b in set(etiquetas) if b != a)
+        s.append((fuera - dentro) / max(dentro, fuera))
+    return float(np.mean(s))
+
+
+def regiones(W, X, rejilla, k_min, k_max):
+    """Agrupa las neuronas (Ward, solo entre vecinas de la rejilla) y elige el número de temas
+    con la mejor silueta de TUS textos. Devuelve (tema de cada neurona, k, siluetas por k)."""
+    from scipy.cluster.hierarchy import fcluster, linkage
+    usadas = np.unique(bmu(X, W))
+    Z = linkage(W[usadas], "ward")
+    mejor, sil = None, {}
+    asig = bmu(X, W)
+    for k in range(k_min, k_max + 1):
+        etq_usadas = fcluster(Z, k, "maxclust") - 1
+        etq = np.full(len(W), -1)
+        etq[usadas] = etq_usadas
+        por_texto = etq[asig]
+        if len(set(por_texto)) < 2:
+            continue
+        sil[k] = silueta(X, por_texto)
+        if mejor is None or sil[k] > sil[mejor[1]]:
+            mejor = (etq.copy(), k)
+    etq, k = mejor
+    sin = etq < 0                                       # neuronas sin textos tuyos: región de la más parecida
+    if sin.any():
+        etq[sin] = etq[~sin][np.argmax(W[sin] @ W[~sin].T, axis=1)]
+    return etq, k, sil
+
+
+# ====================== nombres: palabras que distinguen a cada tema ======================
+_VACIAS = set("""a al algo algunos ante antes aquel aquella aqui así aun aunque bien cada casi como con contra cual cuando
+de del desde donde dos e el ella ellas ellos en entre era eran es esa esas ese eso esos esta estaba estado estar este
+esto estos fue fueron ha había han hasta hay he la las le les lo los más me mi mis mismo mucho muy nada ni no nos
+nosotros o otra otras otro otros para pero poco por porque que qué quien se sea ser si sí sido sin sobre solo son su sus
+también tan tanto te ti tiene tienen todo todos tu tus tú un una uno unos usted vez y ya yo mí él puede puedo hace hacer
+voy va ver cosa cosas así eres estoy está están estás soy sé creo tengo tener quiero sido siempre nunca ahora hoy aún
+ese esa algo alguien bueno mejor menos tal tanto donde dónde cómo cuál cuándo porqué pues entonces luego toda todas""".split())
+
+
+def _propios(textos):
+    """Palabras que casi siempre van con mayúscula a media oración: nombres de personas o lugares."""
+    may, todas = Counter(), Counter()
+    for t in textos:
+        for m in re.finditer(r"(?<![.!?¿¡\n])\s+([A-Za-záéíóúñüÁÉÍÓÚÑÜ]+)", t):
+            w = m.group(1)
+            todas[w.lower()] += 1
+            may[w.lower()] += w[0].isupper()
+    return {w for w, n in todas.items() if may[w] / n > 0.5}
+
+
+def nombres(textos, etiquetas, n_palabras=3):
+    """c-TF-IDF por documentos: palabras que aparecen en muchos textos de un tema y en pocos de los
+    demás. Se saltan palabras vacías y nombres propios (no deben nombrar un tema)."""
+    textos = list(textos)
+    propios = _propios(textos)
+    docs = [{w for w in re.findall(r"[a-záéíóúñü]+", t.lower())
+             if len(w) > 3 and w not in _VACIAS and w not in propios} for t in textos]
+    etiquetas = np.asarray(etiquetas)
+    en_todos = Counter(w for d in docs for w in d)
+    salida = {}
+    for g in sorted(set(etiquetas)):
+        idx = np.flatnonzero(etiquetas == g)
+        en_g = Counter(w for i in idx for w in docs[i])
+        peso = {w: (k / len(idx)) * np.log(len(docs) / en_todos[w])
+                for w, k in en_g.items() if k >= max(3, 0.1 * len(idx))}
+        salida[g] = " · ".join(w for w, _ in sorted(peso.items(), key=lambda x: -x[1])[:n_palabras]) or f"tema {g + 1}"
+    return salida

@@ -21,8 +21,9 @@ import textwrap
 import numpy as np
 import pandas as pd
 from config import BOOTSTRAP, DATA, FIGS, MIN_TEXTOS_PERIODO, PESO_FORMA, SEMILLA
-from temas_def import TEMAS
-from utiles import AZUL, DIVERGENTE, GRIS, TINTA, TINTA2, estilo, rampa
+from utiles import lista_temas, AZUL, DIVERGENTE, GRIS, TINTA, TINTA2, estilo, rampa
+
+TEMAS = lista_temas()
 
 plt = estilo()
 df = pd.read_parquet(DATA / "textos.parquet")

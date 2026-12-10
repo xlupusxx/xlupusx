@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 import numpy as np
 import pandas as pd
-from config import CACHE, DISPOSITIVO, MODELO_EMB, MODELO_LLM, PALABRAS_FRAGMENTO
+from config import CACHE, DATA, DISPOSITIVO, MODELO_EMB, MODELO_LLM, PALABRAS_FRAGMENTO
 from limpieza import es_espanol
 
 
@@ -220,6 +220,16 @@ def traducir(textos, idioma):
                 _guardar(ruta, cache)
         _guardar(ruta, cache)
     return [cache[k] for k in claves]
+
+
+# ====================== temas en uso ======================
+def lista_temas():
+    """Los temas del último paso 4: los descubiertos por la red (data/temas.json) o los fijos."""
+    ruta = DATA / "temas.json"
+    if ruta.exists():
+        return [t["tema"] for t in json.loads(ruta.read_text(encoding="utf-8"))]
+    from temas_def import TEMAS
+    return list(TEMAS)
 
 
 # ====================== sesgo de longitud ======================

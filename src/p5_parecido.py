@@ -25,8 +25,9 @@ from catalogo import AUTOMATICA
 from config import BOOTSTRAP, DATA, MIN_TEXTOS_TEMA, PESO_FORMA, SEMILLA
 from limpieza import desenvolver
 from rasgos_forma import rasgos
-from temas_def import TEMAS
-from utiles import quitar_longitud
+from utiles import lista_temas, quitar_longitud
+
+TEMAS = lista_temas()
 
 df = pd.read_parquet(DATA / "textos.parquet")
 C = np.load(DATA / "contenido.npy")

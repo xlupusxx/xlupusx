@@ -30,7 +30,7 @@ Desde `~/xlupusx`, con el entorno activo (`source .venv/bin/activate`), en orden
 | 1 | `src/p1_cargar.py` | Lee tu RTF (lo convierte a texto si cambió) → tabla de textos | segundos |
 | 2 | `src/p2_explorar.py` | Cuándo escribes y qué tan largos son tus textos | segundos |
 | 3 | `src/p3_espanol.py` | Descarga y fragmenta a los autores; traduce con el LLM lo que no está en español | 1ª vez: ~20 min; luego segundos |
-| 4 | `src/p4_temas.py` | Limpia, calcula embeddings y asigna un tema a cada texto | 1ª vez: ~2 min |
+| 4 | `src/p4_temas.py` | Limpia, calcula embeddings y entrena la red no supervisada que descubre tus temas | 1ª vez: ~2 min |
 | 5 | `src/p5_parecido.py` | Forma + contenido → parecido entre autores, en general y tema por tema, con intervalo de confianza | ~1 min |
 | 6 | `src/p6_graficas.py` | Gráficas: barras apiladas por tema, tablas de parecido (general y por tema) | segundos |
 | 7 | `src/p7_tiempo.py` | Tus temas y tus autores más cercanos periodo por periodo, con intervalos | ~15 s |
@@ -39,6 +39,14 @@ Todo lo caro (descargas, traducciones, embeddings) se guarda en `data/cache/` y 
 Si cambias el catálogo o la forma de fragmentar, el paso 3 traduce de nuevo lo que no tenga en caché
 (unos 10 s por fragmento).
 
+## Los temas: una red neuronal no supervisada
+
+Nadie define los temas. Un mapa autoorganizado (red de Kohonen, `src/red.py`) se entrena solo con
+tus textos y los acomoda en una rejilla donde lo parecido queda junto. Las regiones del mapa son los
+temas: la red elige cuántas hay (la mejor silueta dentro de `TEMAS_RANGO`) y cada una se nombra con
+sus palabras más distintivas. Los autores no entrenan la red: se ubican después en tu mapa
+(`figs/mapa_red.png`). Para volver a los temas fijos de `temas_def.py`, pon `TEMAS_MODO = "anclados"`.
+
 ## Cómo leer el parecido
 
 - Va de −1 a 1 y es relativo al grupo de autores: 0 = como el promedio, negativo = más distinto que el promedio.
@@ -46,13 +54,13 @@ Si cambias el catálogo o la forma de fragmentar, el paso 3 traduce de nuevo lo 
   no se distingue del azar: en `figs/parecido_contigo_por_tema.png` esos salen en gris.
 - En el tiempo (paso 7) los meses se juntan en periodos de al menos `MIN_TEXTOS_PERIODO` textos, porque
   casi todos tus textos son de 2025–2026. La fecha es la de la entrada en tu documento.
-- Un texto cuyos dos temas más probables quedan casi empatados (`MARGEN_DOBLE`) cuenta en los dos.
+- El 25% de textos más empatados entre dos temas (`FRACCION_DOBLE`) cuenta en los dos.
 
 ## Dónde cambiar cosas
 
-- `src/config.py` — peso de la forma (`PESO_FORMA`), mínimo de textos por tema (`MIN_TEXTOS_TEMA`), empate de temas (`MARGEN_DOBLE`), remuestreos (`BOOTSTRAP`), tipos excluidos, modelos, tamaño y número de fragmentos
+- `src/config.py` — peso de la forma (`PESO_FORMA`), mínimo de textos por tema (`MIN_TEXTOS_TEMA`), cómo salen los temas (`TEMAS_MODO`), empate de temas (`FRACCION_DOBLE`), remuestreos (`BOOTSTRAP`), tipos excluidos, modelos, tamaño y número de fragmentos
 - `src/catalogo.py` — qué autores entran y de qué libros (cada libro puede tener su propio idioma)
-- `src/temas_def.py` — los temas y sus frases-prototipo
+- `src/temas_def.py` — temas fijos y sus frases-prototipo (solo si `TEMAS_MODO = "anclados"`)
 
 ## Módulos de apoyo
 

@@ -16,9 +16,12 @@ DESTINATARIOS = ({l.strip().lower() for l in _LISTA.read_text(encoding="utf-8").
 
 EXCLUIR = {"cancion"}            # tipos de tus textos que quedan fuera del análisis
 PESO_FORMA = 0.5                 # parecido = PESO_FORMA·forma + (1 - PESO_FORMA)·contenido
+TEMAS_MODO = "red"              # "red": temas descubiertos por la red no supervisada (red.py) en tus textos
+                                 # "anclados": temas fijos de temas_def.py (la versión anterior)
+TEMAS_RANGO = (5, 14)            # la red elige cuántos temas hay, dentro de este rango (mejor silueta)
 MIN_TEXTOS_TEMA = 3              # textos mínimos de un autor en un tema para compararlo en ese tema
-MARGEN_DOBLE = 0.01              # si los dos temas más parecidos a un texto quedan a menos de esto,
-                                 # el texto cuenta en los dos al comparar tema por tema (paso 5)
+FRACCION_DOBLE = 0.25            # el 25% de textos con los dos temas más parecidos más empatados
+                                 # cuenta en los dos temas al comparar tema por tema (paso 5)
 MIN_TEXTOS_PERIODO = 25          # paso 7: los meses se juntan en periodos de al menos tantos textos tuyos
 BOOTSTRAP = 1000                 # remuestreos para el intervalo de confianza del parecido (paso 5)
 
