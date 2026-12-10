@@ -18,11 +18,13 @@ PATRON = re.compile(
 
 
 def separar_destinatario(texto):
-    """Si la primera línea es un destinatario conocido (config.DESTINATARIOS), la separa del texto.
+    """Si la primera línea es un destinatario conocido (config.DESTINATARIOS), la separa del texto
+    y devuelve el nombre de la persona (los alias, como "s.", cuentan como su nombre).
     Cualquier otra primera línea, aunque sea una sola palabra, se queda en el texto."""
     primera, _, resto = texto.partition("\n")
-    if primera.strip().rstrip(",:").lower() in DESTINATARIOS:
-        return primera.strip(), resto.strip()
+    persona = DESTINATARIOS.get(primera.strip().rstrip(",:").lower())
+    if persona:
+        return persona, resto.strip()
     return None, texto
 
 
