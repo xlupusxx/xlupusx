@@ -21,7 +21,7 @@ import textwrap
 import numpy as np
 import pandas as pd
 from config import BOOTSTRAP, DATA, FIGS, MIN_TEXTOS_PERIODO, PESO_FORMA, SEMILLA
-from utiles import lista_temas, AZUL, DIVERGENTE, GRIS, TINTA, TINTA2, estilo, rampa
+from utiles import lista_temas, unitarios, AZUL, DIVERGENTE, GRIS, TINTA, TINTA2, estilo, rampa
 
 TEMAS = lista_temas()
 
@@ -110,10 +110,6 @@ def centro_comun(M):
     return np.mean([M[idx_autor[a]].mean(axis=0) for a in autores] + [M[idx_tuyo].mean(axis=0)], axis=0)
 
 
-def unit(v):
-    return v / np.linalg.norm(v, axis=-1, keepdims=True).clip(1e-9)
-
-
 cc_C, cc_F = centro_comun(C), centro_comun(F)
 
 
@@ -121,8 +117,8 @@ def parecido(idx_p, idx_a):
     """Parecido combinado entre tu periodo (índices idx_p) y cada autor (lista de índices)."""
     out = []
     for M, cc, w in ((C, cc_C, pc), (F, cc_F, pf)):
-        yo_ = unit(M[idx_p].mean(axis=0) - cc)
-        ellos = unit(np.stack([M[i].mean(axis=0) for i in idx_a]) - cc)
+        yo_ = unitarios(M[idx_p].mean(axis=0) - cc)
+        ellos = unitarios(np.stack([M[i].mean(axis=0) for i in idx_a]) - cc)
         out.append(w * ellos @ yo_)
     return out[0] + out[1]
 

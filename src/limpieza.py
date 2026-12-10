@@ -1,6 +1,5 @@
 """Limpieza de texto: todo lo que se quita para comparar SOLO contenido, y utilidades de idioma."""
 import re
-from collections import Counter
 
 # ---------- forma -> fuera (para el contenido) ----------
 _PERSONAJE = re.compile(r"(?m)^\s*[A-ZÁÉÍÓÚÑÄÖÜ][A-ZÁÉÍÓÚÑÄÖÜ'\- ]{1,30}[.:](?=\s)")   # "HAMLET."

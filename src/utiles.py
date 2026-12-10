@@ -224,12 +224,13 @@ def traducir(textos, idioma):
 
 # ====================== temas en uso ======================
 def lista_temas():
-    """Los temas del último paso 4: los descubiertos por la red (data/temas.json) o los fijos."""
-    ruta = DATA / "temas.json"
-    if ruta.exists():
-        return [t["tema"] for t in json.loads(ruta.read_text(encoding="utf-8"))]
-    from temas_def import TEMAS
-    return list(TEMAS)
+    """Los temas que descubrió la red en el paso 4, del más grande al más chico."""
+    return [t["tema"] for t in json.loads((DATA / "temas.json").read_text(encoding="utf-8"))]
+
+
+def unitarios(M):
+    """Cada fila a largo 1."""
+    return M / np.linalg.norm(M, axis=-1, keepdims=True).clip(1e-9)
 
 
 # ====================== sesgo de longitud ======================
@@ -239,8 +240,7 @@ def quitar_longitud(X, palabras):
     z = np.log(np.asarray(palabras, dtype=float).clip(1))
     z = (z - z.mean())[:, None]
     b = np.linalg.lstsq(z, X - X.mean(axis=0), rcond=None)[0]
-    Xr = X - z @ b
-    return Xr / np.linalg.norm(Xr, axis=1, keepdims=True).clip(1e-9)
+    return unitarios(X - z @ b)
 
 
 def sesgo_longitud(X, palabras, k=10):

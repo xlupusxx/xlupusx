@@ -39,43 +39,39 @@ def error_topografico(X, W, rejilla):
 
 
 # ====================== temas = regiones del mapa ======================
-def silueta(X, etiquetas):
-    D = 1 - X @ X.T
-    s = []
-    for i, a in enumerate(etiquetas):
-        mismo = etiquetas == a
-        mismo[i] = False
-        if not mismo.any():
-            s.append(0.0); continue
-        dentro = D[i, mismo].mean()
-        fuera = min(D[i, etiquetas == b].mean() for b in set(etiquetas) if b != a)
-        s.append((fuera - dentro) / max(dentro, fuera))
-    return float(np.mean(s))
+def silueta(D, etiquetas):
+    """Silueta media (D: distancias entre textos). Vectorizada: distancia media de cada texto a cada grupo."""
+    grupos, etq = np.unique(etiquetas, return_inverse=True)
+    uno = np.eye(len(grupos))[etq]                                    # textos × grupos
+    n = uno.sum(0)
+    media = D @ uno / np.maximum(n - uno, 1)                          # sin contarse a sí mismo
+    dentro = media[np.arange(len(etq)), etq]
+    media[np.arange(len(etq)), etq] = np.inf
+    fuera = media.min(1)
+    s = (fuera - dentro) / np.maximum(dentro, fuera)
+    return float(np.where(n[etq] > 1, s, 0).mean())
 
 
-def regiones(W, X, rejilla, k_min, k_max):
-    """Agrupa las neuronas (Ward, solo entre vecinas de la rejilla) y elige el número de temas
-    con la mejor silueta de TUS textos. Devuelve (tema de cada neurona, k, siluetas por k)."""
+def regiones(W, X, k_min, k_max):
+    """Agrupa las neuronas con textos (Ward) y elige cuántos temas hay con la mejor silueta de los
+    textos. Devuelve (tema de cada neurona, numerados por tamaño: 0 = el más grande; siluetas por k)."""
     from scipy.cluster.hierarchy import fcluster, linkage
-    usadas = np.unique(bmu(X, W))
-    Z = linkage(W[usadas], "ward")
-    mejor, sil = None, {}
     asig = bmu(X, W)
-    for k in range(k_min, k_max + 1):
-        etq_usadas = fcluster(Z, k, "maxclust") - 1
+    usadas = np.unique(asig)
+    Z = linkage(W[usadas], "ward")
+    D = 1 - X @ X.T
+    sil, etiquetas = {}, {}
+    for k in range(k_min, min(k_max, len(usadas)) + 1):
         etq = np.full(len(W), -1)
-        etq[usadas] = etq_usadas
-        por_texto = etq[asig]
-        if len(set(por_texto)) < 2:
-            continue
-        sil[k] = silueta(X, por_texto)
-        if mejor is None or sil[k] > sil[mejor[1]]:
-            mejor = (etq.copy(), k)
-    etq, k = mejor
-    sin = etq < 0                                       # neuronas sin textos tuyos: región de la más parecida
-    if sin.any():
-        etq[sin] = etq[~sin][np.argmax(W[sin] @ W[~sin].T, axis=1)]
-    return etq, k, sil
+        etq[usadas] = fcluster(Z, k, "maxclust") - 1
+        sil[k], etiquetas[k] = silueta(D, etq[asig]), etq
+    k = max(sil, key=sil.get)
+    etq = etiquetas[k]
+    sin = etq < 0                                       # neuronas sin textos: región de la más parecida
+    etq[sin] = etq[~sin][np.argmax(W[sin] @ W[~sin].T, axis=1)]
+    tamano = np.bincount(etq[asig], minlength=k)
+    rango = np.empty(k, int); rango[np.argsort(-tamano, kind="stable")] = np.arange(k)
+    return rango[etq], sil
 
 
 # ====================== nombres: palabras que distinguen a cada tema ======================

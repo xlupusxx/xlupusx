@@ -1,13 +1,10 @@
 """Paso 5 · Parecido entre textos y entre autores: PESO_FORMA de forma + el resto de contenido.
 
-Cada texto tiene dos vectores de largo 1: contenido (paso 4) y forma (rasgos_forma.py).
-Se pegan ponderados por la raíz de su peso, así el coseno del vector combinado es exactamente
-  peso_contenido · coseno_contenido + peso_forma · coseno_forma.
-Parecido entre autores = coseno entre los centros (promedios) de sus textos, restando el centro
-común para que destaque lo propio de cada uno.
+Cada texto tiene dos vectores de largo 1 (paso 4): contenido y forma. Parecido entre autores =
+coseno entre los centros (promedios) de sus textos, restando el centro común para que destaque lo
+propio de cada uno, con  parecido = (1 - PESO_FORMA) · coseno_contenido + PESO_FORMA · coseno_forma.
 Por tema: lo mismo, pero solo con los textos de ese tema (y los "dobles" del paso 4, que cuentan
-en sus dos temas). El centro común del tema sale de TODOS
-los autores que escriben de él (si saliera solo de 3 autores, el parecido saldría negativo de por sí);
+en sus dos temas). El centro común del tema sale de TODOS los autores que escriben de él (si saliera solo de 3 autores, el parecido saldría negativo de por sí);
 en la tabla solo aparecen los que tienen al menos MIN_TEXTOS_TEMA textos en él.
 
 Intervalo de confianza (bootstrap): se remuestrean con reemplazo los textos de cada autor
@@ -16,73 +13,51 @@ solo por qué textos/fragmentos tocaron. Si cruza el 0, ese parecido no se disti
 
 Salidas: data/similitud.csv (combinada), data/similitud_contenido.csv, data/similitud_forma.csv
          data/similitud_por_tema.csv (formato largo: tema, autor_a, autor_b, parecido, n_a, n_b)
-         data/forma.npy (vector de forma de cada texto, mismo orden que textos.parquet)
          data/parecido_contigo_ic.csv (tema, autor, parecido, ic_bajo, ic_alto, claro, n_tuyos, n_autor)
 """
 import numpy as np
 import pandas as pd
-from catalogo import AUTOMATICA
 from config import BOOTSTRAP, DATA, MIN_TEXTOS_TEMA, PESO_FORMA, SEMILLA
-from limpieza import desenvolver
-from rasgos_forma import rasgos
-from utiles import lista_temas, quitar_longitud
+from utiles import lista_temas, unitarios
 
 TEMAS = lista_temas()
-
 df = pd.read_parquet(DATA / "textos.parquet")
-C = np.load(DATA / "contenido.npy")
-
-# ---------- forma ----------
-def texto_forma(r):
-    if r.fuente == "Lupus":                                  # tu texto tal cual (o su versión en
-        return r.texto if r.idioma == "es" else r.texto_es   # español si lo escribiste en inglés)
-    return desenvolver(r.texto_es if r.traduccion == AUTOMATICA else r.texto)
-
-R = pd.DataFrame([rasgos(texto_forma(r)) for r in df.itertuples()])
-Z = ((R - R.mean()) / R.std()).clip(-4, 4).fillna(0)
-F = quitar_longitud(Z.to_numpy() / np.linalg.norm(Z, axis=1, keepdims=True).clip(1e-9), df["palabras"])
-np.save(DATA / "forma.npy", F)                               # lo usa el paso 7
-
-# ---------- parecido entre autores ----------
-pf, pc = PESO_FORMA, 1 - PESO_FORMA
+C, F = np.load(DATA / "contenido.npy"), np.load(DATA / "forma.npy")       # del paso 4
 fuente = df["fuente"].to_numpy()
+pf, pc = PESO_FORMA, 1 - PESO_FORMA
 
 
-def pesos(idx, rng=None):
-    """Matriz grupos × textos: promedio de cada autor (o, con rng, un remuestreo bootstrap)."""
+def similitud(idx, mostrar, rng=None):
+    """Parecido (combinado, contenido, forma) entre los autores de `mostrar`, con los textos `idx`.
+    Centro común = promedio de TODOS los autores presentes en idx, cada uno con el mismo peso.
+    Con rng, los textos de cada autor se remuestrean con reemplazo (bootstrap)."""
     grupos, de = np.unique(fuente[idx], return_inverse=True)
-    W = np.zeros((len(grupos), len(idx)))
+    P = np.zeros((len(grupos), len(idx)))                  # grupos × textos: pesos del promedio
     for g in range(len(grupos)):
         pos = np.flatnonzero(de == g)
-        W[g, pos] = 1 / len(pos) if rng is None else rng.multinomial(len(pos), np.full(len(pos), 1 / len(pos))) / len(pos)
-    return grupos, W
-
-
-def entre_autores(M, idx, grupos, W, mostrar):
-    centros = W @ M[idx]
-    centros -= centros.mean(axis=0)           # centro común: todos los autores pesan igual
-    centros = centros[[list(grupos).index(a) for a in mostrar]]
-    centros /= np.linalg.norm(centros, axis=1, keepdims=True).clip(1e-9)
-    return pd.DataFrame(centros @ centros.T, index=mostrar, columns=mostrar)
-
-
-def parecido(idx, mostrar, rng=None):
-    grupos, W = pesos(idx, rng)
-    Sc, Sf = entre_autores(C, idx, grupos, W, mostrar), entre_autores(F, idx, grupos, W, mostrar)
-    return pc * Sc + pf * Sf, Sc, Sf
+        if rng is not None:
+            pos = rng.choice(pos, len(pos))
+        np.add.at(P[g], pos, 1 / len(pos))
+    sel = np.searchsorted(grupos, mostrar)
+    salida = []
+    for M in (C, F):
+        cent = P @ M[idx]
+        cent = unitarios((cent - cent.mean(axis=0))[sel])
+        salida.append(cent @ cent.T)
+    return pc * salida[0] + pf * salida[1], salida[0], salida[1]
 
 
 def intervalo(idx, mostrar, rng):
     """Intervalo del 95% de tu parecido con cada autor, por bootstrap."""
-    otros = [a for a in mostrar if a != "Lupus"]
-    boot = np.array([parecido(idx, mostrar, rng)[0].loc["Lupus", otros].to_numpy() for _ in range(BOOTSTRAP)])
+    yo, otros = mostrar.index("Lupus"), [a for a in mostrar if a != "Lupus"]
+    boot = np.array([np.delete(similitud(idx, mostrar, rng)[0][yo], yo) for _ in range(BOOTSTRAP)])
     return pd.DataFrame({"ic_bajo": np.percentile(boot, 2.5, axis=0),
                          "ic_alto": np.percentile(boot, 97.5, axis=0)}, index=otros)
 
 
 todos = np.arange(len(df))
 autores = sorted(set(fuente))
-M, Mc, Mf = parecido(todos, autores)
+M, Mc, Mf = (pd.DataFrame(S, index=autores, columns=autores) for S in similitud(todos, autores))
 for nombre, matriz in [("similitud", M), ("similitud_contenido", Mc), ("similitud_forma", Mf)]:
     matriz.round(3).to_csv(DATA / f"{nombre}.csv")
 
@@ -92,8 +67,6 @@ ic = intervalo(todos, autores, rng)
 contigo = pd.DataFrame({"contenido": Mc["Lupus"], "forma": Mf["Lupus"], "combinado": M["Lupus"]}) \
             .drop("Lupus").join(ic).sort_values("combinado", ascending=False)
 print(f"Parecido contigo ({pf:.0%} forma + {pc:.0%} contenido; ic = intervalo del 95%):\n{contigo.round(2).to_string()}")
-tu_forma = Z[df["fuente"].eq("Lupus").to_numpy()].mean().sort_values()
-print("\nTu forma frente al promedio (z):", ", ".join(f"{k} {v:+.1f}" for k, v in tu_forma.items()))
 
 # ---------- parecido entre autores, tema por tema ----------
 def a_largo(S, tema, n):
@@ -118,7 +91,7 @@ for tema in TEMAS:
     quienes = sorted(n.index[n >= MIN_TEXTOS_TEMA])
     if len(quienes) < 2:
         continue
-    S = parecido(idx, quienes)[0]
+    S = pd.DataFrame(similitud(idx, quienes)[0], index=quienes, columns=quienes)
     partes.append(a_largo(S, tema, n))
     if "Lupus" in quienes:
         ics.append(tabla_ic(S.loc["Lupus"], intervalo(idx, quienes, rng), tema, n))

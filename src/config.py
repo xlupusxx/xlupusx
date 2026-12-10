@@ -16,9 +16,7 @@ DESTINATARIOS = ({l.strip().lower() for l in _LISTA.read_text(encoding="utf-8").
 
 EXCLUIR = {"cancion"}            # tipos de tus textos que quedan fuera del análisis
 PESO_FORMA = 0.5                 # parecido = PESO_FORMA·forma + (1 - PESO_FORMA)·contenido
-TEMAS_MODO = "red"              # "red": temas descubiertos por la red no supervisada (red.py) en tus textos
-                                 # "anclados": temas fijos de temas_def.py (la versión anterior)
-CENTRAR_AUTORES = True          # al ubicar a los autores en tu mapa, quitarles su "huella" (su centro)
+CENTRAR_AUTORES = True           # al ubicar a los autores en tu mapa, quitarles su "huella" (su centro)
 TEMAS_RANGO = (5, 14)            # la red elige cuántos temas hay, dentro de este rango (mejor silueta)
 MIN_TEXTOS_TEMA = 3              # textos mínimos de un autor en un tema para compararlo en ese tema
 FRACCION_DOBLE = 0.25            # el 25% de textos con los dos temas más parecidos más empatados
