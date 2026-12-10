@@ -1,0 +1,178 @@
+"""Paso 6 · Gráficas finales.
+
+Entradas: data/textos.parquet (paso 4), data/similitud*.csv (paso 5)
+Salidas:  figs/temas_por_autor.png   tabla autor × tema (conteos; color = proporción del autor)
+          figs/temas_barras.png      un panel por tema, una barra por autor
+          figs/similitud.png         matriz de parecido combinado + parecido contigo por componente
+          figs/temas_apilado.png/.html   una barra por tema, segmentada por autor, con sus conteos
+          figs/similitud_por_tema.html   tabla de parecido entre autores; menú para elegir el tema
+          figs/parecido_contigo_por_tema.png   tu fila de esas tablas: autor × tema
+          data/temas_por_autor.csv
+"""
+import textwrap
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from scipy.cluster.hierarchy import leaves_list, linkage
+from catalogo import AUTORES
+from config import DATA, FIGS, MIN_TEXTOS_TEMA, PESO_FORMA
+from temas_def import TEMAS
+from utiles import AQUA, AZUL, DIVERGENTE, GRIS, NARANJA, SECUENCIAL, TINTA, TINTA2, estilo, rampa
+
+plt = estilo()
+df = pd.read_parquet(DATA / "textos.parquet")
+leer = lambda n: pd.read_csv(DATA / f"{n}.csv", index_col=0)
+M, Mc, Mf = leer("similitud"), leer("similitud_contenido"), leer("similitud_forma")
+temas = list(TEMAS)
+autores = ["Lupus"] + M["Lupus"].drop("Lupus").sort_values(ascending=False).index.tolist()
+
+# ---------- 1. tabla autor × tema ----------
+tabla = pd.crosstab(df["fuente"], df["tema"]).reindex(index=autores, columns=temas, fill_value=0)
+tabla["total"] = tabla.sum(axis=1)
+tabla.to_csv(DATA / "temas_por_autor.csv")
+prop = tabla[temas].div(tabla["total"], axis=0).to_numpy()
+fig, ax = plt.subplots(figsize=(13, 7.2))
+ax.imshow(prop, cmap=rampa(SECUENCIAL), aspect="auto", vmin=0)
+for (i, j), v in np.ndenumerate(tabla[temas].to_numpy()):
+    if v:
+        ax.text(j, i, v, ha="center", va="center", fontsize=8, color="white" if prop[i, j] > prop.max() * 0.6 else TINTA)
+ax.set_xticks(range(len(temas)), [textwrap.fill(t, 12) for t in temas], fontsize=8)
+ax.set_yticks(range(len(autores)), [f"{a}  (n={tabla.at[a, 'total']})" for a in autores])
+ax.get_yticklabels()[0].set_fontweight("bold")
+ax.grid(False); ax.tick_params(length=0); [s.set_visible(False) for s in ax.spines.values()]
+ax.set_title("Cuántos textos de cada tema tiene cada autor · color = proporción dentro del autor", fontsize=11)
+fig.tight_layout(); fig.savefig(FIGS / "temas_por_autor.png")
+
+# ---------- 2. barras: un panel por tema ----------
+fig, axes = plt.subplots(3, 5, figsize=(15, 10), sharey=True)
+y = np.arange(len(autores))
+for ax, t in zip(axes.flat, temas):
+    v = tabla.loc[autores, t].to_numpy()
+    ax.barh(y, v, height=0.7, color=[AZUL if a == "Lupus" else GRIS for a in autores])
+    for yi, vi in zip(y[v > 0], v[v > 0]):
+        ax.text(vi + 0.3, yi, vi, va="center", fontsize=7, color=TINTA2)
+    ax.set_title(t, fontsize=9.5); ax.set_yticks(y, autores, fontsize=7.5); ax.grid(axis="y", visible=False)
+axes.flat[0].invert_yaxis()
+[ax.axis("off") for ax in list(axes.flat)[len(temas):]]
+fig.suptitle(f"Textos por tema y autor (tú en azul: {tabla.at['Lupus', 'total']} textos; "
+             f"cada autor ~{int(tabla['total'][1:].median())} fragmentos)", x=0.01, ha="left", fontsize=12)
+fig.tight_layout(); fig.savefig(FIGS / "temas_barras.png")
+
+# ---------- 3. parecido entre autores ----------
+orden = M.index[leaves_list(linkage(1 - M.to_numpy()[np.triu_indices(len(M), 1)], "average"))].tolist()
+Mo = M.loc[orden, orden]
+fig, (ax, ax2) = plt.subplots(1, 2, figsize=(16, 7.5), gridspec_kw={"width_ratios": [2.1, 1.2]})
+im = ax.imshow(Mo.to_numpy(), cmap=rampa(DIVERGENTE), vmin=-1, vmax=1)
+for (i, j), v in np.ndenumerate(Mo.to_numpy()):
+    if i != j:
+        ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=6.5, color="white" if abs(v) > 0.6 else TINTA)
+ax.set_xticks(range(len(orden)), orden, rotation=60, ha="right"); ax.set_yticks(range(len(orden)), orden)
+for lab in ax.get_xticklabels() + ax.get_yticklabels():
+    if lab.get_text() == "Lupus":
+        lab.set_color(AZUL); lab.set_fontweight("bold")
+ax.grid(False); ax.tick_params(length=0)
+fig.colorbar(im, ax=ax, shrink=0.7, label="parecido")
+ax.set_title(f"Quién se parece a quién · {PESO_FORMA:.0%} forma + {1 - PESO_FORMA:.0%} contenido", fontsize=11)
+otros = autores[1:]
+for k, (nombre, matriz, color) in enumerate([("contenido", Mc, AZUL), ("forma", Mf, NARANJA), ("combinado", M, AQUA)]):
+    ax2.barh(np.arange(len(otros)) + (k - 1) * 0.26, matriz.loc[otros, "Lupus"], height=0.26, color=color, label=nombre)
+ax2.set_yticks(range(len(otros)), otros); ax2.invert_yaxis(); ax2.axvline(0, color=TINTA2, lw=0.8)
+ax2.legend(frameon=False, loc="lower right"); ax2.grid(axis="y", visible=False)
+ax2.set_title("Parecido contigo, por componente", fontsize=11)
+fig.tight_layout(); fig.savefig(FIGS / "similitud.png")
+
+# ---------- 4. barras apiladas: una por tema, un segmento por autor ----------
+# el color sigue al autor (orden fijo del catálogo), no a su lugar en el ranking
+PALETA = ["#f47230", "#00b894", "#f2a600", "#8e5bd6", "#e0457b", "#7fb800", "#9c6b4e", "#00a3c4",
+          "#6d6d6d", "#c9a0ff", "#ffb3a0", "#2e7d4f", "#ffd966", "#8a1c3c", "#7fd6e8"]
+COLOR = {"Lupus": AZUL} | dict(zip(AUTORES, PALETA))
+
+
+def tinta_sobre(color):                       # texto blanco sobre colores oscuros, negro sobre claros
+    r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return "white" if 0.299 * r + 0.587 * g + 0.114 * b < 0.55 else TINTA
+
+
+por_total = tabla[temas].sum().sort_values().index.tolist()          # el tema más grande arriba
+fig, ax = plt.subplots(figsize=(15, 8.5))
+izq = np.zeros(len(por_total))
+for a in autores:
+    v = tabla.loc[a, por_total].to_numpy()
+    ax.barh(por_total, v, left=izq, height=0.72, color=COLOR[a], label=f"{a} ({tabla.at[a, 'total']})",
+            edgecolor="white", linewidth=1)
+    for yi, (x0, vi) in enumerate(zip(izq, v)):
+        if vi >= 4:                                                   # el número cabe en el segmento
+            ax.text(x0 + vi / 2, yi, vi, ha="center", va="center", fontsize=7.5,
+                    color=tinta_sobre(COLOR[a]))
+    izq += v
+for yi, total in enumerate(izq):
+    ax.text(total + 1.5, yi, int(total), va="center", fontsize=9, fontweight="bold", color=TINTA)
+ax.grid(axis="y", visible=False); ax.set_xlabel("textos")
+ax.legend(ncol=8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.07), fontsize=8.5)
+ax.set_title("Textos por tema, segmentados por autor · el número en cada segmento = textos de ese autor "
+             "(los de 1–3 están en temas_apilado.html o temas_por_autor.png)", fontsize=10.5)
+fig.tight_layout(); fig.savefig(FIGS / "temas_apilado.png")
+
+fig = go.Figure([go.Bar(y=por_total, x=tabla.loc[a, por_total], name=f"{a} ({tabla.at[a, 'total']})",
+                        orientation="h", marker_color=COLOR[a], text=tabla.loc[a, por_total],
+                        textfont_color=tinta_sobre(COLOR[a]),
+                        hovertemplate=f"<b>{a}</b><br>%{{y}}: %{{x}} textos<extra></extra>") for a in autores])
+fig.update_layout(barmode="stack", template="simple_white", height=750, uniformtext=dict(minsize=8, mode="hide"),
+                  title="Textos por tema, segmentados por autor (pasa el cursor para ver cada número)",
+                  legend=dict(orientation="h", y=-0.08), xaxis_title="textos")
+fig.write_html(FIGS / "temas_apilado.html")
+
+# ---------- 5. parecido entre autores, tema por tema ----------
+pt = pd.read_csv(DATA / "similitud_por_tema.csv")
+escala = [[k / (len(DIVERGENTE) - 1), c] for k, c in enumerate(DIVERGENTE)]
+fig, botones = go.Figure(), []
+grupos = list(pt.groupby("tema", sort=False))
+
+
+def ejes(etiquetas):
+    k, borde = list(range(len(etiquetas))), len(etiquetas) - 0.5
+    return {"xaxis.tickvals": k, "xaxis.ticktext": etiquetas, "xaxis.range": [-0.5, borde],
+            "yaxis.tickvals": k, "yaxis.ticktext": etiquetas, "yaxis.range": [borde, -0.5]}   # tú arriba
+
+
+for k, (tema, g) in enumerate(grupos):
+    S = g.pivot(index="autor_a", columns="autor_b", values="parecido")
+    quienes = [a for a in autores if a in S.index]                    # tú primero, luego por parecido
+    S = S.loc[quienes, quienes].mask(np.eye(len(quienes), dtype=bool))   # la diagonal (1.00) no dice nada
+    n = g.drop_duplicates("autor_a").set_index("autor_a")["n_a"]
+    etiquetas = [f"{a} ({n[a]})" for a in quienes]
+    pares = [[f"{b} ↔ {a}" for a in quienes] for b in quienes]
+    fig.add_trace(go.Heatmap(z=S.to_numpy(), zmin=-1, zmax=1, colorscale=escala, visible=k == 0,
+                             text=S.round(2).to_numpy(), texttemplate="%{text}", customdata=pares,
+                             hovertemplate="%{customdata}: %{z:.2f}<extra></extra>", colorbar_title="parecido"))
+    titulo = f"Parecido entre autores · {tema} · (n) = textos en el tema"
+    botones.append(dict(label=tema, method="update",
+                        args=[{"visible": [i == k for i in range(len(grupos))]}, {"title": titulo} | ejes(etiquetas)]))
+fig.update_layout(template="simple_white", height=800, width=1000,
+                  updatemenus=[dict(buttons=botones, x=1, xanchor="right", y=1.12)],
+                  annotations=[dict(text=f"{PESO_FORMA:.0%} forma + {1 - PESO_FORMA:.0%} contenido · en cada tema "
+                                         f"solo autores con ≥{MIN_TEXTOS_TEMA} textos en él",
+                                    x=0, y=1.07, xref="paper", yref="paper", showarrow=False, xanchor="left")])
+fig.update_layout(botones[0]["args"][1], xaxis_tickangle=-45)
+fig.write_html(FIGS / "similitud_por_tema.html")
+
+# tu fila de cada tabla, en una sola: autor × tema
+tuyo = pt[(pt["autor_a"] == "Lupus") & (pt["autor_b"] != "Lupus")]
+T = tuyo.pivot(index="autor_b", columns="tema", values="parecido")
+cols = [c for c in ["Todos los temas"] + temas if c in T.columns]
+T = T.reindex(index=autores[1:], columns=cols)
+n_tuyo = tuyo.drop_duplicates("tema").set_index("tema")["n_a"]
+fig, ax = plt.subplots(figsize=(12, 7.5))
+ax.imshow(T.to_numpy(), cmap=rampa(DIVERGENTE), vmin=-1, vmax=1, aspect="auto")
+for (i, j), v in np.ndenumerate(T.to_numpy()):
+    ax.text(j, i, "·" if np.isnan(v) else f"{v:.2f}", ha="center", va="center", fontsize=8,
+            color=TINTA2 if np.isnan(v) else ("white" if abs(v) > 0.6 else TINTA))
+ax.set_xticks(range(len(cols)), [textwrap.fill(f"{c} (tú: {n_tuyo[c]})", 13) for c in cols], fontsize=8)
+ax.set_yticks(range(len(T)), T.index)
+ax.grid(False); ax.tick_params(length=0); [s_.set_visible(False) for s_ in ax.spines.values()]
+ax.set_title(f"Parecido contigo, tema por tema · «·» = ese autor tiene menos de {MIN_TEXTOS_TEMA} textos en el tema",
+             fontsize=11)
+fig.tight_layout(); fig.savefig(FIGS / "parecido_contigo_por_tema.png")
+
+print("figuras guardadas en figs/: temas_por_autor.png, temas_barras.png, similitud.png, temas_apilado.png/.html, "
+      "similitud_por_tema.html, parecido_contigo_por_tema.png")
