@@ -1,14 +1,16 @@
 """Paso 6 · Gráficas finales.
 
-Entradas: data/textos.parquet (paso 4), data/similitud*.csv (paso 5)
+Entradas: data/textos.parquet (paso 4), data/similitud*.csv y data/parecido_contigo_ic.csv (paso 5)
 Salidas:  figs/temas_por_autor.png   tabla autor × tema (conteos; color = proporción del autor)
           figs/temas_barras.png      un panel por tema, una barra por autor
           figs/similitud.png         matriz de parecido combinado + parecido contigo por componente
           figs/temas_apilado.png/.html   una barra por tema, segmentada por autor, con sus conteos
           figs/similitud_por_tema.html   tabla de parecido entre autores; menú para elegir el tema
-          figs/parecido_contigo_por_tema.png   tu fila de esas tablas: autor × tema
+          figs/parecido_contigo_por_tema.png   tu fila de esas tablas: autor × tema (en gris lo que no
+                                               se distingue del azar: su intervalo del 95% cruza el 0)
           data/temas_por_autor.csv
 """
+import math
 import textwrap
 import numpy as np
 import pandas as pd
@@ -23,6 +25,7 @@ plt = estilo()
 df = pd.read_parquet(DATA / "textos.parquet")
 leer = lambda n: pd.read_csv(DATA / f"{n}.csv", index_col=0)
 M, Mc, Mf = leer("similitud"), leer("similitud_contenido"), leer("similitud_forma")
+ic = pd.read_csv(DATA / "parecido_contigo_ic.csv")
 temas = list(TEMAS)
 autores = ["Lupus"] + M["Lupus"].drop("Lupus").sort_values(ascending=False).index.tolist()
 
@@ -44,7 +47,8 @@ ax.set_title("Cuántos textos de cada tema tiene cada autor · color = proporci�
 fig.tight_layout(); fig.savefig(FIGS / "temas_por_autor.png")
 
 # ---------- 2. barras: un panel por tema ----------
-fig, axes = plt.subplots(3, 5, figsize=(15, 10), sharey=True)
+filas_panel = math.ceil(len(temas) / 5)
+fig, axes = plt.subplots(filas_panel, 5, figsize=(15, 3.4 * filas_panel), sharey=True)
 y = np.arange(len(autores))
 for ax, t in zip(axes.flat, temas):
     v = tabla.loc[autores, t].to_numpy()
@@ -72,10 +76,15 @@ for lab in ax.get_xticklabels() + ax.get_yticklabels():
         lab.set_color(AZUL); lab.set_fontweight("bold")
 ax.grid(False); ax.tick_params(length=0)
 fig.colorbar(im, ax=ax, shrink=0.7, label="parecido")
+ic_todos = ic[ic["tema"] == "Todos los temas"].set_index("autor")
 ax.set_title(f"Quién se parece a quién · {PESO_FORMA:.0%} forma + {1 - PESO_FORMA:.0%} contenido", fontsize=11)
 otros = autores[1:]
 for k, (nombre, matriz, color) in enumerate([("contenido", Mc, AZUL), ("forma", Mf, NARANJA), ("combinado", M, AQUA)]):
     ax2.barh(np.arange(len(otros)) + (k - 1) * 0.26, matriz.loc[otros, "Lupus"], height=0.26, color=color, label=nombre)
+y_comb = np.arange(len(otros)) + 0.26
+ax2.errorbar(M.loc[otros, "Lupus"], y_comb, fmt="none", ecolor=TINTA, elinewidth=1, capsize=2,
+             xerr=[M.loc[otros, "Lupus"] - ic_todos.loc[otros, "ic_bajo"], ic_todos.loc[otros, "ic_alto"] - M.loc[otros, "Lupus"]],
+             label="intervalo 95% (combinado)")
 ax2.set_yticks(range(len(otros)), otros); ax2.invert_yaxis(); ax2.axvline(0, color=TINTA2, lw=0.8)
 ax2.legend(frameon=False, loc="lower right"); ax2.grid(axis="y", visible=False)
 ax2.set_title("Parecido contigo, por componente", fontsize=11)
@@ -84,8 +93,9 @@ fig.tight_layout(); fig.savefig(FIGS / "similitud.png")
 # ---------- 4. barras apiladas: una por tema, un segmento por autor ----------
 # el color sigue al autor (orden fijo del catálogo), no a su lugar en el ranking
 PALETA = ["#f47230", "#00b894", "#f2a600", "#8e5bd6", "#e0457b", "#7fb800", "#9c6b4e", "#00a3c4",
-          "#6d6d6d", "#c9a0ff", "#ffb3a0", "#2e7d4f", "#ffd966", "#8a1c3c", "#7fd6e8"]
-COLOR = {"Lupus": AZUL} | dict(zip(AUTORES, PALETA))
+          "#6d6d6d", "#c9a0ff", "#ffb3a0", "#2e7d4f", "#ffd966", "#8a1c3c", "#7fd6e8", "#b5651d",
+          "#4b6584", "#d1a3a4", "#3c8d93", "#a29bfe"]
+COLOR = {"Lupus": AZUL} | {a: PALETA[i % len(PALETA)] for i, a in enumerate(AUTORES)}
 
 
 def tinta_sobre(color):                       # texto blanco sobre colores oscuros, negro sobre claros
@@ -162,16 +172,23 @@ T = tuyo.pivot(index="autor_b", columns="tema", values="parecido")
 cols = [c for c in ["Todos los temas"] + temas if c in T.columns]
 T = T.reindex(index=autores[1:], columns=cols)
 n_tuyo = tuyo.drop_duplicates("tema").set_index("tema")["n_a"]
-fig, ax = plt.subplots(figsize=(12, 7.5))
-ax.imshow(T.to_numpy(), cmap=rampa(DIVERGENTE), vmin=-1, vmax=1, aspect="auto")
+claro = ic.pivot(index="autor", columns="tema", values="claro").reindex(index=T.index, columns=cols)
+claro = claro.fillna(False).astype(bool)
+fig, ax = plt.subplots(figsize=(15, 8.5))
+ax.imshow(T.where(claro).to_numpy(), cmap=rampa(DIVERGENTE), vmin=-1, vmax=1, aspect="auto")   # solo lo claro, con color
 for (i, j), v in np.ndenumerate(T.to_numpy()):
-    ax.text(j, i, "·" if np.isnan(v) else f"{v:.2f}", ha="center", va="center", fontsize=8,
-            color=TINTA2 if np.isnan(v) else ("white" if abs(v) > 0.6 else TINTA))
+    if np.isnan(v):
+        ax.text(j, i, "·", ha="center", va="center", fontsize=8, color=TINTA2)
+    elif claro.iat[i, j]:
+        ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=8, fontweight="bold",
+                color="white" if abs(v) > 0.6 else TINTA)
+    else:                                                  # el intervalo cruza el 0: puede ser azar
+        ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7, color=GRIS)
 ax.set_xticks(range(len(cols)), [textwrap.fill(f"{c} (tú: {n_tuyo[c]})", 13) for c in cols], fontsize=8)
 ax.set_yticks(range(len(T)), T.index)
 ax.grid(False); ax.tick_params(length=0); [s_.set_visible(False) for s_ in ax.spines.values()]
-ax.set_title(f"Parecido contigo, tema por tema · «·» = ese autor tiene menos de {MIN_TEXTOS_TEMA} textos en el tema",
-             fontsize=11)
+ax.set_title(f"Parecido contigo, tema por tema · negritas = el intervalo del 95% no cruza el 0; gris = puede ser azar; "
+             f"«·» = menos de {MIN_TEXTOS_TEMA} textos en el tema", fontsize=10)
 fig.tight_layout(); fig.savefig(FIGS / "parecido_contigo_por_tema.png")
 
 print("figuras guardadas en figs/: temas_por_autor.png, temas_barras.png, similitud.png, temas_apilado.png/.html, "

@@ -17,11 +17,16 @@ DESTINATARIOS = ({l.strip().lower() for l in _LISTA.read_text(encoding="utf-8").
 EXCLUIR = {"cancion"}            # tipos de tus textos que quedan fuera del análisis
 PESO_FORMA = 0.5                 # parecido = PESO_FORMA·forma + (1 - PESO_FORMA)·contenido
 MIN_TEXTOS_TEMA = 3              # textos mínimos de un autor en un tema para compararlo en ese tema
+MARGEN_DOBLE = 0.01              # si los dos temas más parecidos a un texto quedan a menos de esto,
+                                 # el texto cuenta en los dos al comparar tema por tema (paso 5)
+TEMAS_MANUAL = Path("temas_manual.csv")   # tus correcciones de tema (id,tema), fuera de git; ver paso 4
+BOOTSTRAP = 1000                 # remuestreos para el intervalo de confianza del parecido (paso 5)
 
 MODELO_EMB = "BAAI/bge-m3"                              # significado (embeddings)
 MODELO_LLM = "mlx-community/gemma-3-12b-it-4bit"        # traducción literaria
 DISPOSITIVO = "mps"                                     # GPU del Mac
 
-FRAGMENTOS_POR_AUTOR = 50
+FRAGMENTOS_POR_AUTOR = 100      # muestra por autor
+FRAGMENTOS_TRADUCIDOS = 60      # tope para lo que traduce el LLM (~10 s por fragmento en el Mac)
 PALABRAS_FRAGMENTO = (60, 220)   # largo de cada fragmento de autor (parecido a tus textos)
 SEMILLA = 42

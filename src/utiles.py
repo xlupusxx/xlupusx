@@ -67,20 +67,57 @@ def wikisource_indice(pagina):
     return "\n\n".join(wikisource(t) for t in titulos if ":" not in t)
 
 
+def _palabras(texto):
+    return len(texto.split())
+
+
+def _partir(texto, maximo):
+    """Parte un texto de más de `maximo` palabras en trozos parejos, sin perder nada.
+    Corta entre versos si es verso y entre oraciones si es prosa; una oración enorme, entre palabras."""
+    n = _palabras(texto)
+    if n <= maximo:
+        return [texto]
+    lineas = [l for l in texto.split("\n") if l.strip()]
+    if len(lineas) >= 4 and sum(map(len, lineas)) / len(lineas) < 55:         # verso: unidad = verso
+        unidades, junta = lineas, "\n"
+    else:                                                                      # prosa: unidad = oración
+        unidades, junta = [o for o in re.split(r"(?<=[.!?…;:»])\s+", texto) if o.strip()], " "
+    if any(_palabras(u) > maximo for u in unidades):                           # oración enorme: por palabras
+        unidades = [" ".join(texto.split()[i:i + maximo // 2]) for i in range(0, n, maximo // 2)]
+        junta = " "
+    meta = n / -(-n // maximo)                                                 # largo parejo de cada trozo
+    trozos, actual = [], []
+    for u in unidades:
+        if actual and _palabras(junta.join(actual + [u])) > maximo:
+            trozos.append(junta.join(actual)); actual = []
+        actual.append(u)
+        if _palabras(junta.join(actual)) >= meta:
+            trozos.append(junta.join(actual)); actual = []
+    if actual:
+        resto = junta.join(actual)
+        if trozos and _palabras(resto) < meta / 3:                             # resto corto: al anterior
+            trozos[-1] += junta + resto
+        else:
+            trozos.append(resto)
+    return trozos
+
+
 def fragmentar(texto, solo_espanol=True):
-    """Junta párrafos hasta tener entre PALABRAS_FRAGMENTO[0] y [1] palabras."""
+    """Junta párrafos hasta tener entre PALABRAS_FRAGMENTO[0] y [1] palabras.
+    Los párrafos más largos que el máximo NO se tiran: se parten en trozos (ver _partir)."""
     minimo, maximo = PALABRAS_FRAGMENTO
     frags, actual = [], []
     for p in (p.strip() for p in re.split(r"\n\s*\n", texto.replace("\r", ""))):
         if not p:
             continue
         actual.append(p)
-        n = sum(len(x.split()) for x in actual)
+        bloque = "\n\n".join(actual)
+        n = _palabras(bloque)
         if n >= minimo:
-            if n <= maximo:
-                frags.append("\n\n".join(actual))
+            frags += _partir(bloque, maximo)
             actual = []
-    return [f for f in frags if sum(c.isalpha() for c in f) / len(f) > 0.7       # sin índices ni notas
+    return [f for f in frags if _palabras(f) >= minimo // 2                     # sin restos sueltos
+            and sum(c.isalpha() for c in f) / len(f) > 0.7                      # sin índices ni notas
             and (es_espanol(f) or not solo_espanol)]
 
 

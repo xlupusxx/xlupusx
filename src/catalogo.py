@@ -1,6 +1,7 @@
 """Qué autores entran al análisis y de dónde sale cada uno.
 
-fuentes: (sitio, referencia, tipo de texto, nota)
+fuentes: (sitio, referencia, tipo de texto, nota[, idioma])
+  el idioma de la fuente es opcional: si falta, vale el del autor
   sitio "gutenberg" -> id del libro · "wikisource" -> página · "wikisource_indice" -> índice de páginas
   tipo "mixto" = el libro mezcla verso y prosa; se decide fragmento por fragmento
 idioma: idioma de la fuente; si no es "es", los fragmentos se traducen con el LLM local
@@ -24,7 +25,8 @@ AUTORES = {
         ("wikisource", "El retrato oval (Olivera tr.)", "narrativa", "Olivera 1884"),
         ("wikisource", "Cuatro bestias en una (Olivera tr.)", "narrativa", "Olivera 1884")]),
     "Baudelaire": dict(categoria="oscura", idioma="es", traduccion=HUMANA, fuentes=[
-        ("wikisource_indice", "Las flores del mal", "poema", "trad. Eduardo Marquina 1905")]),
+        ("wikisource_indice", "Las flores del mal", "poema", "trad. Eduardo Marquina 1905"),
+        ("gutenberg", 13792, "aforismo", "Journaux intimes: Fusées, Mon cœur mis à nu", "francés")]),
     "Leopardi": dict(categoria="oscura", idioma="es", traduccion=HUMANA, fuentes=[
         ("wikisource", "Cantos de Leopardi", "poema", "trad. Calixto Oyuela 1883")]),
     # ---- escritos en español ----
@@ -41,9 +43,13 @@ AUTORES = {
         ("gutenberg", 47650, "poema", "Prosas profanas")]),
     "Martí": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
         ("gutenberg", 43861, "aforismo", "Granos de oro")]),
+    "Rosalía de Castro": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("gutenberg", 70984, "poema", "En las orillas del Sar, 1884")]),
     # ---- sin traducción libre: se traducen con el LLM local ----
     "Pessoa": dict(categoria="oscura", idioma="inglés", traduccion=AUTOMATICA, fuentes=[
-        ("gutenberg", 19978, "poema", "35 Sonnets (escritos en inglés)")]),
+        ("gutenberg", 19978, "poema", "35 Sonnets (escritos en inglés)"),
+        ("gutenberg", 66039, "poema", "English Poems I"),
+        ("gutenberg", 66040, "poema", "English Poems II")]),
     "Nietzsche": dict(categoria="filosofía", idioma="alemán", traduccion=AUTOMATICA, fuentes=[
         ("gutenberg", 7205, "prosa poética", "Also sprach Zarathustra"),
         ("gutenberg", 7204, "ensayo", "Jenseits von Gut und Böse"),
@@ -52,4 +58,17 @@ AUTORES = {
         ("gutenberg", 22367, "narrativa", "Die Verwandlung"),
         ("gutenberg", 69327, "narrativa", "Der Prozess"),
         ("gutenberg", 21989, "narrativa", "Ein Landarzt")]),
+    "Rilke": dict(categoria="oscura", idioma="alemán", traduccion=AUTOMATICA, fuentes=[
+        ("gutenberg", 2188, "narrativa", "Die Aufzeichnungen des Malte Laurids Brigge")]),
+    "Schopenhauer": dict(categoria="filosofía", idioma="alemán", traduccion=AUTOMATICA, fuentes=[
+        ("gutenberg", 47406, "ensayo", "Aphorismen zur Lebensweisheit")]),
 }
+
+
+def idioma_de(info, fuente):
+    """Idioma de una fuente: el suyo propio si lo trae, si no el del autor."""
+    return fuente[4] if len(fuente) > 4 else info["idioma"]
+
+
+def traduccion_de(info, fuente):
+    return info["traduccion"] if idioma_de(info, fuente) == "es" else AUTOMATICA

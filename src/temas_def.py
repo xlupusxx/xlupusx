@@ -17,7 +17,22 @@ TEMAS = {
         "¿Estoy volviéndome loco?", "El pensamiento que se observa a sí mismo."],
     "Identidad y valor propio": [
         "¿Quién soy yo realmente?", "Siento que no valgo nada y que he fracasado.",
-        "Quisiera ser especial y estar orgulloso de mí.", "Soy contradictorio: fuerte y débil a la vez."],
+        "Quisiera ser especial y estar orgulloso de mí.", "No encajo en lo que los demás esperan de mí."],
+    "Caos interior y contradicción": [
+        "Soy un caos de fuerzas que se contradicen.", "La calma dentro de la tormenta, la luz dentro de la oscuridad.",
+        "En mí conviven la ira y la ternura, la fuerza y la debilidad.", "Paradojas que discuten entre sí dentro de mí."],
+    "Dolor y vacío": [
+        "Me duele el alma y no sé cómo hacer que pare.", "Siento un vacío y una tristeza que no se van.",
+        "Ya no siento nada; me volví indiferente para no sufrir.", "Un sufrimiento que llevo dentro y que nadie ve."],
+    "Sentido de la vida": [
+        "¿Qué sentido tiene vivir si todo es sufrimiento?", "¿Para qué fuimos puestos en el mundo?",
+        "La existencia parece absurda y sin propósito.", "Busco una razón para seguir y una verdad en qué creer."],
+    "Fuerza y persistencia": [
+        "Seguiré adelante aunque tenga que hacerlo solo.", "La voluntad de levantarse otra vez después de caer.",
+        "El fuego interior que me empuja a luchar.", "Persistir a pesar del cansancio y del dolor."],
+    "Memoria y pasado": [
+        "Los recuerdos de otros tiempos que vuelven a mí.", "Extraño a quien fui hace años.",
+        "El tiempo pasa y todo cambia sin remedio.", "La nostalgia de los días que no volverán."],
     "Dios, fe e infierno": [
         "Dios, la fe y la oración.", "El cielo, el infierno y el pecado.",
         "Lo sagrado y lo divino frente al hombre.", "El demonio, la culpa y la salvación del alma."],
