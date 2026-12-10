@@ -85,7 +85,11 @@ esto estos fue fueron ha había han hasta hay he la las le les lo los más me mi
 nosotros o otra otras otro otros para pero poco por porque que qué quien se sea ser si sí sido sin sobre solo son su sus
 también tan tanto te ti tiene tienen todo todos tu tus tú un una uno unos usted vez y ya yo mí él puede puedo hace hacer
 voy va ver cosa cosas así eres estoy está están estás soy sé creo tengo tener quiero sido siempre nunca ahora hoy aún
-ese esa algo alguien bueno mejor menos tal tanto donde dónde cómo cuál cuándo porqué pues entonces luego toda todas""".split())
+ese esa algo alguien bueno mejor menos tal tanto donde dónde cómo cuál cuándo porqué pues entonces luego toda todas
+veces parte podía podría puede pueden quién quien crees cree creía logrado sabes sabe saber digo dice decir dijo hecho
+haber había habría haya sería será siendo hacia mientras demasiado incluso quizá quizás vida cosa forma manera
+momento tiempo día días años nadie mucha muchas muchos pocos poca cual cuales tuve tenía tienes estaba estoy
+estar siento sentir ningún ninguna cierto realmente simplemente solamente mismo misma después antes además""".split())
 
 
 def _propios(textos):

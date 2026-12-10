@@ -23,7 +23,7 @@ Salidas: data/textos.parquet (una fila por texto, con sus datos extra, su tema y
 import json
 import numpy as np
 import pandas as pd
-from config import DATA, EXCLUIR, FRACCION_DOBLE, SEMILLA, TEMAS_MODO, TEMAS_RANGO
+from config import DATA, EXCLUIR, FRACCION_DOBLE, CENTRAR_AUTORES, SEMILLA, TEMAS_MODO, TEMAS_RANGO
 from limpieza import modernizar, normalizar
 from red import bmu, entrenar_som, error_topografico, nombres, regiones
 from temas_def import TEMAS
@@ -56,7 +56,16 @@ if TEMAS_MODO == "red":
     region, k, siluetas = regiones(W, X[lupus], rejilla, *TEMAS_RANGO)
     print(f"red: {lado}×{lado} neuronas · error topográfico {error_topografico(X[lupus], W, rejilla):.2f} · "
           f"{k} temas (silueta {siluetas[k]:.3f}; 0 = sin grupos nítidos, 1 = grupos perfectos)")
-    de_texto = region[bmu(X, W)]                                       # el tema de cada texto: el de su neurona
+    # los autores se ubican SIN su huella: a cada uno se le quita su centro y se le pone el tuyo, así su
+    # tema depende de qué distingue a cada fragmento dentro de su autor y no del género o la época
+    Xp = X.copy()
+    if CENTRAR_AUTORES:
+        tu_centro = X[lupus].mean(axis=0)
+        for a in df.loc[~lupus, "fuente"].unique():
+            m = (df["fuente"] == a).to_numpy()
+            Xp[m] = X[m] - X[m].mean(axis=0) + tu_centro
+        Xp /= np.linalg.norm(Xp, axis=1, keepdims=True)
+    de_texto = region[bmu(Xp, W)]                                      # el tema de cada texto: el de su neurona
     nombre = nombres(df.loc[lupus, "texto_limpio"], de_texto[lupus])
     tamanos = pd.Series(de_texto[lupus]).value_counts()
     orden_k = tamanos.index.tolist() + [g for g in range(k) if g not in tamanos.index]
@@ -67,14 +76,14 @@ if TEMAS_MODO == "red":
         nombres_temas = list(etiqueta.values())
     centros = np.stack([W[region == g].mean(axis=0) for g in orden_k])
     centros /= np.linalg.norm(centros, axis=1, keepdims=True)
-    S = X @ centros.T
+    S = Xp @ centros.T
     df["tema"] = [etiqueta[g] for g in de_texto]
     pos = {g: i for i, g in enumerate(orden_k)}
     propio = S[np.arange(len(df)), [pos[g] for g in de_texto]]
     S_otros = S.copy(); S_otros[np.arange(len(df)), [pos[g] for g in de_texto]] = -np.inf
     df["tema_2"] = [nombres_temas[i] for i in S_otros.argmax(axis=1)]
     df["margen"] = propio - S_otros.max(axis=1)
-    df["neurona"] = bmu(X, W)
+    df["neurona"] = bmu(Xp, W)
     np.savez(DATA / "red.npz", W=W, rejilla=rejilla, region=region, orden=np.array(orden_k))
     (DATA / "temas.json").write_text(json.dumps(
         [dict(tema=etiqueta[g], region=int(g), textos_tuyos=int(tamanos.get(g, 0))) for g in orden_k],
