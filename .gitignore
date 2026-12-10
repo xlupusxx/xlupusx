@@ -6,7 +6,6 @@ __pycache__/
 # tus escritos, la caché y todo lo que se deriva de ellos texto a texto
 data/
 destinatarios.txt
-temas_manual.csv
 
 # versiones anteriores (contienen nombres y fragmentos de textos)
 src/_viejo/

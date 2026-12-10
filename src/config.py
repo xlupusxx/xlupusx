@@ -19,7 +19,6 @@ PESO_FORMA = 0.5                 # parecido = PESO_FORMA·forma + (1 - PESO_FORM
 MIN_TEXTOS_TEMA = 3              # textos mínimos de un autor en un tema para compararlo en ese tema
 MARGEN_DOBLE = 0.01              # si los dos temas más parecidos a un texto quedan a menos de esto,
                                  # el texto cuenta en los dos al comparar tema por tema (paso 5)
-TEMAS_MANUAL = Path("temas_manual.csv")   # tus correcciones de tema (id,tema), fuera de git; ver paso 4
 MIN_TEXTOS_PERIODO = 25          # paso 7: los meses se juntan en periodos de al menos tantos textos tuyos
 BOOTSTRAP = 1000                 # remuestreos para el intervalo de confianza del parecido (paso 5)
 

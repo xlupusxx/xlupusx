@@ -30,7 +30,7 @@ Desde `~/xlupusx`, con el entorno activo (`source .venv/bin/activate`), en orden
 | 1 | `src/p1_cargar.py` | Lee tu RTF (lo convierte a texto si cambió) → tabla de textos | segundos |
 | 2 | `src/p2_explorar.py` | Cuándo escribes y qué tan largos son tus textos | segundos |
 | 3 | `src/p3_espanol.py` | Descarga y fragmenta a los autores; traduce con el LLM lo que no está en español | 1ª vez: ~20 min; luego segundos |
-| 4 | `src/p4_temas.py` | Limpia, calcula embeddings, asigna un tema a cada texto y arma una muestra para que la revises | 1ª vez: ~2 min |
+| 4 | `src/p4_temas.py` | Limpia, calcula embeddings y asigna un tema a cada texto | 1ª vez: ~2 min |
 | 5 | `src/p5_parecido.py` | Forma + contenido → parecido entre autores, en general y tema por tema, con intervalo de confianza | ~1 min |
 | 6 | `src/p6_graficas.py` | Gráficas: barras apiladas por tema, tablas de parecido (general y por tema) | segundos |
 | 7 | `src/p7_tiempo.py` | Tus temas y tus autores más cercanos periodo por periodo, con intervalos | ~15 s |
@@ -38,13 +38,6 @@ Desde `~/xlupusx`, con el entorno activo (`source .venv/bin/activate`), en orden
 Todo lo caro (descargas, traducciones, embeddings) se guarda en `data/cache/` y no se repite.
 Si cambias el catálogo o la forma de fragmentar, el paso 3 traduce de nuevo lo que no tenga en caché
 (unos 10 s por fragmento).
-
-## Revisar los temas
-
-El paso 4 deja `data/revision_temas.csv`: tus 30 textos más dudosos y 2 al azar de cada tema.
-Cópialo como `temas_manual.csv` (en `~/xlupusx`, no se sube a git), llena la columna `correcto`
-con "sí" o con el nombre del tema bueno, y vuelve a correr desde el paso 4. Tus respuestas
-mandan sobre lo automático, y el paso 4 te dice qué tanto acertó.
 
 ## Cómo leer el parecido
 
@@ -70,7 +63,7 @@ mandan sobre lo automático, y el paso 4 te dice qué tanto acertó.
 ## Salidas
 
 - `data/textos.parquet` — una fila por texto (tuyos y de autores) con tema y datos extra
-- `data/similitud*.csv`, `data/temas_por_autor.csv`, `data/parecido_contigo_ic.csv`, `data/revision_temas.csv`
+- `data/similitud*.csv`, `data/temas_por_autor.csv`, `data/parecido_contigo_ic.csv`
 - `figs/` — gráficas (`.png`) y versiones interactivas (`.html`: pasa el cursor para ver cada número)
 
-No se suben a git: `data/` (tus textos y la caché), `destinatarios.txt`, `temas_manual.csv`, `.venv/` y las carpetas `_viejo/`.
+No se suben a git: `data/` (tus textos y la caché), `destinatarios.txt`, `.venv/` y las carpetas `_viejo/`.
