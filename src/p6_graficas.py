@@ -7,8 +7,8 @@ Salidas:  figs/temas_por_autor.png   tabla autor × tema (conteos; color = propo
           figs/similitud_por_tema.html   tabla de parecido entre autores; menú para elegir el tema
           figs/parecido_contigo_por_tema.png   tu fila de esas tablas: autor × tema (en gris lo que no
                                                se distingue del azar: su intervalo del 95% cruza el 0)
-          figs/mapa_red.png          el mapa de la red no supervisada del paso 4: tus temas como
-                                     regiones, tus textos como puntos y cada autor donde cae su centro
+          figs/mapa_red.png          el mapa de la red no supervisada del paso 4: tus temas como regiones,
+                                     tus textos como puntos y cada autor en la neurona donde caen más de los suyos
           data/temas_por_autor.csv
 """
 import textwrap
@@ -179,45 +179,36 @@ fig.tight_layout(); fig.savefig(FIGS / "parecido_contigo_por_tema.png")
 
 # ---------- 5. el mapa de la red ----------
 red = np.load(DATA / "red.npz")
-W, rejilla, region = red["W"], red["rejilla"], red["region"]
+rejilla, region = red["rejilla"], red["region"]
 lado = int(rejilla[:, 0].max()) + 1
-C = np.load(DATA / "contenido.npy")
-tuyos = np.bincount(df.loc[df["fuente"] == "Lupus", "neurona"], minlength=len(W))
+tuyos = np.bincount(df.loc[df["fuente"] == "Lupus", "neurona"], minlength=len(rejilla))
 REG = ["#cfe3f7", "#fbd9c4", "#cdeedd", "#efdcf5", "#fbeab8", "#d9e6c3", "#f6cfdc", "#d3e9ee",
        "#e8dccd", "#dcdcf5", "#f2e2e2", "#d7ecd5", "#f5e6d0", "#e0e0e0"]
 fig, ax = plt.subplots(figsize=(12, 12))
-for n, (i, j) in enumerate(rejilla):
-    g = region[n]
-    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, color=REG[g % len(REG)], lw=0))
+for n, (i, j) in enumerate(rejilla):                          # rejilla por filas: vecina derecha n+1, abajo n+lado
+    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, color=REG[region[n] % len(REG)], lw=0))
     if tuyos[n]:
         ax.scatter(j, i, s=18 * tuyos[n], color=AZUL, alpha=0.55, lw=0, zorder=2)
-for g in range(len(temas)):                                   # bordes entre regiones
-    for n in np.flatnonzero(region == g):
-        i, j = rejilla[n]
-        for di, dj in ((0, 1), (1, 0)):
-            m = np.flatnonzero((rejilla[:, 0] == i + di) & (rejilla[:, 1] == j + dj))
-            if len(m) and region[m[0]] != g:
-                x0, y0 = (j + 0.5, i - 0.5) if dj else (j - 0.5, i + 0.5)
-                x1, y1 = (j + 0.5, i + 0.5) if dj else (j + 0.5, i + 0.5)
-                ax.plot([x0, x1], [y0, y1], color="white", lw=3, zorder=1)
+    if j + 1 < lado and region[n + 1] != region[n]:          # bordes entre regiones
+        ax.plot([j + 0.5, j + 0.5], [i - 0.5, i + 0.5], color="white", lw=3, zorder=1)
+    if i + 1 < lado and region[n + lado] != region[n]:
+        ax.plot([j - 0.5, j + 0.5], [i + 0.5, i + 0.5], color="white", lw=3, zorder=1)
 for g, tema in enumerate(temas):
     i, j = rejilla[region == g].mean(axis=0)
     ax.text(j, i, textwrap.fill(tema, 16), ha="center", va="center", fontsize=10, fontweight="bold",
             color=TINTA, zorder=4, bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none", alpha=0.85))
-ocupado = {}
-for a in autores[1:]:                                         # cada autor: la neurona de su centro
-    c = C[(df["fuente"] == a).to_numpy()].mean(axis=0)
-    n = int(np.argmax(W @ (c / np.linalg.norm(c))))
+en_neurona = {}                                    # cada autor: la neurona donde caen más de sus textos
+for a in autores[1:]:                              # (no su centro: sin su huella, su centro es el tuyo)
+    en_neurona.setdefault(int(df.loc[df["fuente"] == a, "neurona"].mode().iloc[0]), []).append(a)
+for n, quienes in en_neurona.items():
     i, j = rejilla[n]
-    k = ocupado.get(n, 0); ocupado[n] = k + 1
-    ax.text(j, i - 0.3 + 0.2 * k, a, ha="center", va="center", fontsize=8, color=NARANJA,
-            fontweight="bold", zorder=5)
-fondo = max([lado - 0.5] + [rejilla[n][0] - 0.2 + 0.2 * k for n, k in ocupado.items()])
-ax.set(xlim=(-0.5, lado - 0.5), ylim=(fondo + 0.1, -0.5), aspect="equal")
+    ax.text(j, i + 0.15, textwrap.fill(" · ".join(quienes), 34), ha="center", va="top", fontsize=7.5, color=NARANJA,
+            fontweight="bold", zorder=5, bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.8))
+ax.set(xlim=(-0.5, lado - 0.5), ylim=(lado - 0.5, -0.5), aspect="equal")
 ax.axis("off")
 ax.set_title("El mapa de tus escritos · una red de Kohonen aprendió sola a acomodar tus textos (puntos azules: "
-             "cuántos caen en cada neurona);\nlas regiones son los temas que encontró, y en naranja, dónde cae "
-             "el centro de cada autor", fontsize=11)
+             "cuántos caen en cada neurona);\nlas regiones son los temas que encontró, y en naranja, la neurona "
+             "donde caen más textos de cada autor", fontsize=11)
 fig.tight_layout(); fig.savefig(FIGS / "mapa_red.png")
 
 print("figuras guardadas en figs/: temas_por_autor.png, similitud.png, temas_apilado.png/.html, "

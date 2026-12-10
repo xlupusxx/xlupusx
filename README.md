@@ -47,7 +47,8 @@ Nadie define los temas. Un mapa autoorganizado (red de Kohonen, `src/red.py`) se
 tus textos y los acomoda en una rejilla donde lo parecido queda junto. Las regiones del mapa son los
 temas: la red elige cuántas hay (la mejor silueta dentro de `TEMAS_RANGO`) y cada una se nombra con
 sus palabras más distintivas. Los autores no entrenan la red: se ubican después en tu mapa
-(`figs/mapa_red.png`).
+(`figs/mapa_red.png`), sin su huella; en el mapa, cada autor aparece en la neurona donde caen más de
+sus fragmentos.
 
 ## Cómo leer el parecido
 
