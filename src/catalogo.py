@@ -3,6 +3,7 @@
 fuentes: (sitio, referencia, tipo de texto, nota[, idioma])
   el idioma de la fuente es opcional: si falta, vale el del autor
   sitio "gutenberg" -> id del libro · "wikisource" -> página · "wikisource_indice" -> índice de páginas
+        "wikisource_autor" -> página de autor: entran todas sus obras enlazadas
   tipo "mixto" = el libro mezcla verso y prosa; se decide fragmento por fragmento
 idioma: idioma de la fuente; si no es "es", los fragmentos se traducen con el LLM local
 """
@@ -43,6 +44,19 @@ AUTORES = {
         ("gutenberg", 47650, "poema", "Prosas profanas")]),
     "Martí": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
         ("gutenberg", 43861, "aforismo", "Granos de oro")]),
+    # ---- poetas en español afines (dominio público, en Wikisource) ----
+    "Vallejo": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:César Vallejo", "poema", "Los heraldos negros, Trilce...")]),
+    "Storni": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:Alfonsina Storni", "poema", "primeros libros")]),
+    "Agustini": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:Delmira Agustini", "poema", "El libro blanco, Cantos de la mañana...")]),
+    "Silva": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:José Asunción Silva", "poema", "Poesías")]),
+    "López Velarde": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:Ramón López Velarde", "poema", "La sangre devota, Zozobra...")]),
+    "Nervo": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
+        ("wikisource_autor", "Autor:Amado Nervo", "mixto", "poemarios y prosa")]),
     "Rosalía de Castro": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
         ("gutenberg", 70984, "poema", "En las orillas del Sar, 1884")]),
     # ---- sin traducción libre: se traducen con el LLM local ----

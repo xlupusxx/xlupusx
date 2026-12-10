@@ -12,9 +12,19 @@ import pandas as pd
 from catalogo import AUTORES, idioma_de, traduccion_de
 from config import DATA, FRAGMENTOS_POR_AUTOR, FRAGMENTOS_TRADUCIDOS, SEMILLA
 from limpieza import idioma, verso_o_prosa
-from utiles import fragmentar, gutenberg, traducir, wikisource, wikisource_indice
+from utiles import fragmentar, gutenberg, traducir, wikisource, wikisource_autor, wikisource_indice
 
-LEER = {"gutenberg": gutenberg, "wikisource": wikisource, "wikisource_indice": wikisource_indice}
+LEER = {"gutenberg": gutenberg, "wikisource": wikisource, "wikisource_indice": wikisource_indice,
+        "wikisource_autor": wikisource_autor}
+
+
+def leer(fuente):
+    """Texto de una fuente; si falla (página que no existe, red), avisa y sigue con las demás."""
+    try:
+        return LEER[fuente[0]](fuente[1])
+    except Exception as e:
+        print(f"  ! no se pudo leer {fuente[0]}:{fuente[1]} ({type(e).__name__}: {e})")
+        return ""
 
 # ---------- autores ----------
 filas = []
@@ -22,7 +32,10 @@ for autor, info in AUTORES.items():
     pool = [dict(autor=autor, categoria=info["categoria"], idioma=idioma_de(info, f),
                  traduccion=traduccion_de(info, f), libro=f"{f[0]}:{f[1]}", tipo=f[2], texto=frag)
             for f in info["fuentes"]
-            for frag in fragmentar(LEER[f[0]](f[1]), solo_espanol=idioma_de(info, f) == "es")]
+            for frag in fragmentar(leer(f), solo_espanol=idioma_de(info, f) == "es")]
+    if not pool:
+        print(f"  ! {autor}: sin fragmentos, queda fuera")
+        continue
     traduce = any(p["idioma"] != "es" for p in pool)
     tope = FRAGMENTOS_TRADUCIDOS if traduce else FRAGMENTOS_POR_AUTOR
     rng = np.random.default_rng(SEMILLA + sum(map(ord, autor)))     # muestra estable por autor

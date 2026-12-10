@@ -102,6 +102,26 @@ def _partir(texto, maximo):
     return trozos
 
 
+def wikisource_autor(pagina, minimo_palabras=150):
+    """Todas las obras enlazadas desde una página de autor (p. ej. "Autor:César Vallejo").
+    Si una obra es un índice (poco texto propio y enlaces a sus poemas), se sigue un nivel más."""
+    from bs4 import BeautifulSoup
+    sopa = BeautifulSoup(_wikisource_html(pagina), "html.parser")
+    obras = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ").split("#")[0]
+                          for a in sopa.select("a[href^='/wiki/']"))
+    textos = []
+    for obra in (o for o in obras if o and ":" not in o):
+        try:
+            t = wikisource(obra)
+            if len(t.split()) < minimo_palabras:
+                t = wikisource_indice(obra)
+        except Exception as e:                       # página que no existe o no se pudo leer
+            print(f"    (sin texto: {obra}: {type(e).__name__})")
+            continue
+        textos.append(t)
+    return "\n\n".join(textos)
+
+
 def fragmentar(texto, solo_espanol=True):
     """Junta párrafos hasta tener entre PALABRAS_FRAGMENTO[0] y [1] palabras.
     Los párrafos más largos que el máximo NO se tiran: se parten en trozos (ver _partir)."""

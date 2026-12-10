@@ -94,7 +94,8 @@ fig.tight_layout(); fig.savefig(FIGS / "similitud.png")
 # el color sigue al autor (orden fijo del catálogo), no a su lugar en el ranking
 PALETA = ["#f47230", "#00b894", "#f2a600", "#8e5bd6", "#e0457b", "#7fb800", "#9c6b4e", "#00a3c4",
           "#6d6d6d", "#c9a0ff", "#ffb3a0", "#2e7d4f", "#ffd966", "#8a1c3c", "#7fd6e8", "#b5651d",
-          "#4b6584", "#d1a3a4", "#3c8d93", "#a29bfe"]
+          "#4b6584", "#d1a3a4", "#3c8d93", "#a29bfe", "#e17055", "#55a630", "#6c5ce7", "#c44569",
+          "#218c74", "#cc8e35", "#596275", "#f8a5c2"]
 COLOR = {"Lupus": AZUL} | {a: PALETA[i % len(PALETA)] for i, a in enumerate(AUTORES)}
 
 
