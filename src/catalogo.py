@@ -3,7 +3,7 @@
 fuentes: (sitio, referencia, tipo de texto, nota[, idioma])
   el idioma de la fuente es opcional: si falta, vale el del autor
   sitio "gutenberg" -> id del libro · "wikisource" -> página · "wikisource_indice" -> índice de páginas
-        "wikisource_autor" -> página de autor: entran todas sus obras enlazadas
+        "wikisource_autor" -> (página de autor, títulos excluidos): sus obras enlazadas, menos las excluidas
   tipo "mixto" = el libro mezcla verso y prosa; se decide fragmento por fragmento
 idioma: idioma de la fuente; si no es "es", los fragmentos se traducen con el LLM local
 """
@@ -44,19 +44,30 @@ AUTORES = {
         ("gutenberg", 47650, "poema", "Prosas profanas")]),
     "Martí": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
         ("gutenberg", 43861, "aforismo", "Granos de oro")]),
-    # ---- poetas en español afines (dominio público, en Wikisource) ----
+    # ---- poetas en español afines (dominio público, en Wikisource; solo su poesía) ----
+    # ("Autor:...", (excluidos)): entran sus obras enlazadas menos prosa, cartas de otros, países, editoriales...
     "Vallejo": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:César Vallejo", "poema", "Los heraldos negros, Trilce...")]),
+        ("wikisource_autor", ("Autor:César Vallejo", (
+            "Perú", "José María Eguren", "Carta de*", "Colacho hermanos o Presidentes de América",
+            "La piedra cansada", "Escalas (melografiadas)", "Fabla Salvaje", "Sabiduría (cuento)",
+            "Hacia el reino de los Sciris", "El tungsteno", "Paco Yunque", "Viaje alrededor del porvenir",
+            "El vencedor", "El niño del carrizo", "Los dos soras")),
+         "poema", "Los heraldos negros, Trilce, Poemas humanos, España, aparta de mí este cáliz")]),
     "Storni": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:Alfonsina Storni", "poema", "primeros libros")]),
+        ("wikisource_autor", ("Autor:Alfonsina Storni", (
+            "Suiza", "Argentina", "Mundo de siete pozos", 'Cooperativa Editorial "Buenos Aires"',
+            "Ediciones selectas América", "José Enrique Rodó")), "poema", "libros de 1916 a 1925")]),
     "Agustini": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:Delmira Agustini", "poema", "El libro blanco, Cantos de la mañana...")]),
+        ("wikisource_autor", ("Autor:Delmira Agustini", ("Los Poetas", "Editorial Claridad")),
+         "poema", "poemas sueltos")]),
     "Silva": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:José Asunción Silva", "poema", "Poesías")]),
+        ("wikisource_autor", ("Autor:José Asunción Silva", ("Colombia", "De sobremesa")), "poema", "Poesías")]),
     "López Velarde": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:Ramón López Velarde", "poema", "La sangre devota, Zozobra...")]),
+        ("wikisource_autor", ("Autor:Ramón López Velarde", ("Suiza",)), "poema", "La sangre devota, Zozobra...")]),
     "Nervo": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
-        ("wikisource_autor", "Autor:Amado Nervo", "mixto", "poemarios y prosa")]),
+        ("wikisource_autor", ("Autor:Amado Nervo", (
+            "Antonio Palomino", "La mujer moderna y su papel en la evolución actual del mundo")),
+         "mixto", "Perlas negras, Místicas, Los jardines interiores, Plenitud, La amada inmóvil...")]),
     "Rosalía de Castro": dict(categoria="poesía", idioma="es", traduccion=ORIGINAL, fuentes=[
         ("gutenberg", 70984, "poema", "En las orillas del Sar, 1884")]),
     # ---- sin traducción libre: se traducen con el LLM local ----

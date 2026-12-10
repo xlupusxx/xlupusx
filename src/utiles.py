@@ -102,23 +102,44 @@ def _partir(texto, maximo):
     return trozos
 
 
-def wikisource_autor(pagina, minimo_palabras=150):
-    """Todas las obras enlazadas desde una página de autor (p. ej. "Autor:César Vallejo").
-    Si una obra es un índice (poco texto propio y enlaces a sus poemas), se sigue un nivel más."""
+_MESES = set("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split())
+
+
+def _enlaces(pagina):
+    """Títulos de las páginas de obras (espacio principal) enlazadas desde una página."""
     from bs4 import BeautifulSoup
     sopa = BeautifulSoup(_wikisource_html(pagina), "html.parser")
-    obras = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ").split("#")[0]
-                          for a in sopa.select("a[href^='/wiki/']"))
-    textos = []
-    for obra in (o for o in obras if o and ":" not in o):
+    titulos = dict.fromkeys(urllib.parse.unquote(a["href"][6:]).replace("_", " ").split("#")[0]
+                            for a in sopa.select("a[href^='/wiki/']"))
+    return [t for t in titulos if t and ":" not in t and t.lower() not in _MESES]   # sin calendarios
+
+
+def wikisource_autor(pagina, excluir=(), minimo_palabras=150):
+    """Obras enlazadas desde una página de autor (p. ej. "Autor:César Vallejo"), sin las de `excluir`
+    (prosa, cartas de otros, países, editoriales...; "Texto*" excluye todo lo que empiece así). Si una obra es un libro-índice (poco texto propio),
+    se leen sus poemas. Cada poema entra una sola vez aunque esté enlazado en dos lugares."""
+    prefijos = tuple(x[:-1] for x in excluir if x.endswith("*"))       # "Carta de*" = todo lo que empiece así
+    vistos, textos = {pagina, *excluir}, []
+
+    def leer(titulo, profundidad):
+        if titulo in vistos or (prefijos and titulo.startswith(prefijos)):
+            return
+        vistos.add(titulo)
         try:
-            t = wikisource(obra)
-            if len(t.split()) < minimo_palabras:
-                t = wikisource_indice(obra)
-        except Exception as e:                       # página que no existe o no se pudo leer
-            print(f"    (sin texto: {obra}: {type(e).__name__})")
-            continue
-        textos.append(t)
+            t = wikisource(titulo)
+        except Exception as e:                        # página que no existe o no se pudo leer
+            print(f"    (sin texto: {titulo}: {type(e).__name__})")
+            return
+        if len(t.split()) >= minimo_palabras:
+            textos.append(t)
+        elif profundidad:                             # libro-índice: sus poemas
+            for hijo in _enlaces(titulo):
+                leer(hijo, profundidad - 1)
+        elif len(t.split()) >= 20:                    # poema corto
+            textos.append(t)
+
+    for obra in _enlaces(pagina):
+        leer(obra, 1)
     return "\n\n".join(textos)
 
 

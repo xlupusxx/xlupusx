@@ -21,7 +21,8 @@ LEER = {"gutenberg": gutenberg, "wikisource": wikisource, "wikisource_indice": w
 def leer(fuente):
     """Texto de una fuente; si falla (página que no existe, red), avisa y sigue con las demás."""
     try:
-        return LEER[fuente[0]](fuente[1])
+        ref = fuente[1]
+        return LEER[fuente[0]](*ref) if isinstance(ref, tuple) else LEER[fuente[0]](ref)
     except Exception as e:
         print(f"  ! no se pudo leer {fuente[0]}:{fuente[1]} ({type(e).__name__}: {e})")
         return ""
