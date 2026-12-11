@@ -1,0 +1,13 @@
+red,objetivo,semilla,epocas,perdida,metrica_prueba,minutos
+clasificacion_s0,clasificacion,0,8,0.33991,0.8635,1.1
+clasificacion_s1,clasificacion,1,8,0.34422,0.858,1.0
+autoencoder_s0,autoencoder,0,8,0.00392,0.00374,2.2
+autoencoder_s1,autoencoder,1,8,0.00403,0.00389,2.2
+denoising_s0,denoising,0,8,0.00564,0.00551,2.2
+denoising_s1,denoising,1,8,0.00559,0.00547,2.2
+colorizacion_s0,colorizacion,0,8,0.00816,0.00802,2.1
+colorizacion_s1,colorizacion,1,8,0.00788,0.00775,2.1
+rotacion_s0,rotacion,0,8,0.53774,0.7915,1.1
+rotacion_s1,rotacion,1,8,0.54755,0.7945,1.1
+contrastivo_s0,contrastivo,0,8,2.73848,0.768,2.1
+contrastivo_s1,contrastivo,1,8,2.7401,0.7815,2.2
