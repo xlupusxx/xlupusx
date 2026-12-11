@@ -49,6 +49,19 @@ python graficas.py                    # figuras -> figs/
   tres comandos con el entorno en GPU. Guarda `checkpoints/` en Drive si quieres retomar.
 * `--sinteticos` en los tres scripts usa imágenes al azar: sirve solo para probar que el código corre.
 
+## Escala grande (64×64, para comparar con el cerebro del mono)
+
+```bash
+ESCALA=grande python entrenar.py --max-minutos 25   # repetir hasta que no falte nada
+ESCALA=grande python comparar.py
+ESCALA=grande python graficas.py
+```
+
+Usa Tiny ImageNet (100 000 imágenes de 64×64, 200 clases; se descarga sola, 237 MB) y redes con el
+doble de canales (CNN 4.7 M, ResNet 11 M y ViT 14 M parámetros; el ViT usa parches de 8×8). Son 4 épocas
+por red. Todo se guarda aparte: `checkpoints_grande/`, `modelos_grande/`, `resultados_grande/` y
+`figs_grande/`.
+
 ## Qué se mide
 
 * **CKA lineal sin sesgo** (Kornblith et al. 2019; estimador de Song et al. 2012) entre todos los

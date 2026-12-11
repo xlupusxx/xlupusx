@@ -93,7 +93,7 @@ def entrenar(nombre, datos, epocas, limite, sinteticos):
         sched.load_state_dict(ck["sched"])
         sched.total_steps = epocas * pasos_epoca  # por si cambió --epocas
         inicio, historial = ck["epoca"], ck["historial"]
-        torch.set_rng_state(ck["rng"])
+        torch.set_rng_state(ck["rng"].cpu())  # map_location lo habría mandado a la GPU
         print(f"{nombre}: retomando en la época {inicio + 1}")
 
     gen = torch.Generator().manual_seed(semilla)
