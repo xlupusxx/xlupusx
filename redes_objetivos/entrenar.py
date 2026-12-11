@@ -1,7 +1,8 @@
 """Entrena las redes, una por objetivo y semilla, con checkpoint al final de cada época.
 
     python entrenar.py                      # entrena todo lo que falte (retoma lo interrumpido)
-    python entrenar.py --red rotacion_s0    # solo una red
+    python entrenar.py --red vit-rotacion_s0     # solo una red
+    python entrenar.py --arq vit                 # solo una arquitectura (cnn, resnet o vit)
     python entrenar.py --max-minutos 20     # se detiene limpio a los 20 min; vuelve a correrlo para seguir
 
 Si el proceso se corta (se apaga la laptop, Colab se desconecta), al volver a correrlo
@@ -55,7 +56,11 @@ def paso(red, objetivo, x, y, entrenando=True):
 
 
 def ruta_ckpt(nombre):
-    return C.CHECKPOINTS / f"{nombre}.pt"
+    p = C.CHECKPOINTS / f"{nombre}.pt"
+    viejo = C.CHECKPOINTS / f"{nombre.removeprefix('cnn-')}.pt"  # nombres de la primera corrida (solo CNN)
+    if nombre.startswith("cnn-") and viejo.exists() and not p.exists():
+        viejo.rename(p)
+    return p
 
 
 def terminada(nombre, epocas):
@@ -64,10 +69,10 @@ def terminada(nombre, epocas):
 
 
 def entrenar(nombre, datos, epocas, limite, sinteticos):
-    objetivo, semilla = C.separar(nombre)
+    arq, objetivo, semilla = C.separar(nombre)
     dev = dispositivo()
     torch.manual_seed(semilla)
-    red = Red(objetivo).to(dev)
+    red = Red(objetivo, arq).to(dev)
     C.CHECKPOINTS.mkdir(parents=True, exist_ok=True)
 
     if objetivo == C.ALEATORIA:  # línea base: se guarda sin entrenar
@@ -78,8 +83,8 @@ def entrenar(nombre, datos, epocas, limite, sinteticos):
 
     xtr, ytr, xte, yte = datos
     pasos_epoca = len(xtr) // C.TAM_LOTE
-    opt = torch.optim.AdamW(red.parameters(), lr=C.LR, weight_decay=C.PESO_DECAY)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=C.LR, total_steps=epocas * pasos_epoca, pct_start=0.15)
+    opt = torch.optim.AdamW(red.parameters(), lr=C.LR[arq], weight_decay=C.PESO_DECAY[arq])
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=C.LR[arq], total_steps=epocas * pasos_epoca, pct_start=0.15)
     inicio, historial = 0, []
     if ruta_ckpt(nombre).exists():
         ck = torch.load(ruta_ckpt(nombre), map_location=dev, weights_only=False)
@@ -131,7 +136,8 @@ def entrenar(nombre, datos, epocas, limite, sinteticos):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--red", help="nombre de una red (p. ej. rotacion_s0); por omisión, todas")
+    ap.add_argument("--red", help="nombre de una red (p. ej. vit-rotacion_s0); por omisión, todas")
+    ap.add_argument("--arq", choices=C.ARQUITECTURAS, help="solo esta arquitectura")
     ap.add_argument("--epocas", type=int, default=C.EPOCAS)
     ap.add_argument("--max-minutos", type=float, help="detenerse limpio tras este tiempo")
     ap.add_argument("--sinteticos", action="store_true", help="datos al azar, solo para probar el código")
@@ -140,7 +146,7 @@ def main():
     limite = time.time() + 60 * a.max_minutos if a.max_minutos else None
     datos = cargar(a.sinteticos)
     print(f"Dispositivo: {dispositivo()}  ·  {len(datos[0])} imágenes de entrenamiento")
-    for nombre in [a.red] if a.red else C.nombres_redes():
+    for nombre in [a.red] if a.red else C.nombres_redes([a.arq] if a.arq else None):
         if terminada(nombre, a.epocas):
             continue
         if not entrenar(nombre, datos, a.epocas, limite, a.sinteticos):

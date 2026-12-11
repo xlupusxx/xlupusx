@@ -7,6 +7,8 @@ prueba y calcula CKA lineal (versión sin sesgo) entre todos los pares (red, cap
 Además entrena una sonda lineal por capa: cuánto de la clase de la imagen se puede leer
 linealmente de esa representación, aunque la red nunca haya visto etiquetas.
 
+Con 3 arquitecturas son 42 redes; tarda unos minutos.
+
 Escribe resultados/cka.npz, resultados/cka.csv, resultados/sonda_lineal.csv,
 resultados/entrenamiento.csv y modelos/<red>.pt (pesos finales en float16).
 """
@@ -29,33 +31,41 @@ def entrada_nativa(objetivo, x):
     return a_grises(x) if objetivo == "colorizacion" else x
 
 
+def promediar(a):
+    """Promedio espacial (CNN/ResNet: [B,C,H,W]) o sobre las fichas (ViT: [B,64,C])."""
+    return a.mean(dim=(2, 3)) if a.dim() == 4 else a.mean(dim=1) if a.dim() == 3 else a
+
+
 @torch.no_grad()
 def activaciones(red, objetivo, x_uint8, dev, lote=250, promedio=False):
     salida = {c: [] for c in C.CAPAS}
     for i in range(0, len(x_uint8), lote):
         x = entrada_nativa(objetivo, a_float(x_uint8[i:i + lote].to(dev)))
         for c, a in red.cod(x, todas=True).items():
-            if promedio and a.dim() == 4:
-                a = a.mean(dim=(2, 3))
+            if promedio:
+                a = promediar(a)
             salida[c].append(a.float().cpu())
     return {c: torch.cat(v) for c, v in salida.items()}
 
 
 class Gram:
-    """Matriz de Gram lineal lista para el HSIC sin sesgo (Song et al. 2012)."""
+    """Matriz de Gram lineal lista para el HSIC sin sesgo (Song et al. 2012). Se guarda en float32
+    (con 42 redes x 5 capas son 210 matrices) y las sumas se hacen en float64."""
 
     def __init__(self, a):
         x = a.reshape(len(a), -1)
-        k = (x @ x.t()).cpu().double()
+        k = (x @ x.t()).double()
         k.fill_diagonal_(0)
-        self.k = k
         self.fila = k.sum(1)
         self.total = self.fila.sum()
+        self.escala = k.abs().max()
+        self.k = (k / self.escala).float()
 
 
 def hsic(a, b):
     n = a.k.shape[0]
-    t = (a.k * b.k).sum() + a.total * b.total / ((n - 1) * (n - 2)) - 2 / (n - 2) * (a.fila @ b.fila)
+    prod = (a.k * b.k).sum(dtype=torch.float64) * a.escala * b.escala
+    t = prod + a.total * b.total / ((n - 1) * (n - 2)) - 2 / (n - 2) * (a.fila @ b.fila)
     return t / (n * (n - 3))
 
 
@@ -97,19 +107,19 @@ def main():
     (C.RAIZ / "modelos").mkdir(exist_ok=True)
     grams, sondas, entreno = [], [], []
     for r in redes:
-        objetivo, semilla = C.separar(r)
+        arq, objetivo, semilla = C.separar(r)
         ck = torch.load(ruta_ckpt(r), map_location="cpu", weights_only=False)
         if ck.get("sinteticos", False) != a.sinteticos:
             raise SystemExit(f"{r}: su checkpoint es de datos {'sintéticos' if ck.get('sinteticos') else 'reales'}; "
                              "borra checkpoints/ o usa la misma opción --sinteticos")
-        red = Red(objetivo)
+        red = Red(objetivo, arq)
         red.load_state_dict(ck["modelo"])
         red = red.to(dev).eval()
         torch.save({k: v.half() if v.is_floating_point() else v for k, v in red.state_dict().items()},
                    C.RAIZ / "modelos" / f"{r}.pt")
         if ck["historial"]:
             h = ck["historial"][-1]
-            entreno.append({"red": r, "objetivo": objetivo, "semilla": semilla, "epocas": h["epoca"],
+            entreno.append({"red": r, "arquitectura": arq, "objetivo": objetivo, "semilla": semilla, "epocas": h["epoca"],
                             "perdida": round(h["perdida"], 5), "metrica_prueba": round(h["metrica_prueba"], 5),
                             "minutos": round(sum(e["segundos"] for e in ck["historial"]) / 60, 1)})
 
@@ -117,17 +127,21 @@ def main():
         act_tr = activaciones(red, objetivo, xtr[idx_tr], dev, promedio=True)
         for c in C.CAPAS:
             grams.append(Gram(act[c]))
-            pool = lambda t: t.mean(dim=(2, 3)) if t.dim() == 4 else t
-            acc = sonda_lineal(pool(act_tr[c]), ytr[idx_tr], pool(act[c]), y_sonda, dev)
-            sondas.append({"red": r, "objetivo": objetivo, "semilla": semilla, "capa": c, "precision": round(acc, 4)})
+            acc = sonda_lineal(act_tr[c], ytr[idx_tr], promediar(act[c]), y_sonda, dev)
+            sondas.append({"red": r, "arquitectura": arq, "objetivo": objetivo, "semilla": semilla, "capa": c, "precision": round(acc, 4)})
         print(f"{r}: listo  (sonda lineal global {sondas[-1]['precision']:.3f})", flush=True)
 
     k = len(grams)
     autos = [hsic(gm, gm) for gm in grams]
+    for (r, c), au in zip([(r, c) for r in redes for c in C.CAPAS], autos):
+        if au <= 0:
+            print(f"Aviso: {r} {c} no tiene varianza (neuronas muertas); su CKA queda en 0")
     cka = np.eye(k)
     for i in range(k):
         for j in range(i + 1, k):
-            v = (hsic(grams[i], grams[j]) / torch.sqrt(autos[i] * autos[j])).item()
+            den = autos[i] * autos[j]
+            # una capa sin varianza (p. ej. todas sus neuronas muertas) no se parece a nada
+            v = (hsic(grams[i], grams[j]) / torch.sqrt(den)).item() if den > 0 else 0.0
             cka[i, j] = cka[j, i] = v
 
     etiquetas = [(r, c) for r in redes for c in C.CAPAS]

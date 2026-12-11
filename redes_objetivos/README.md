@@ -1,9 +1,9 @@
 # Redes con objetivos distintos: ¿aprenden lo mismo por dentro?
 
 Proyecto aparte del mapa de escritos (no usa nada de `src/`). Se entrenan varias redes
-neuronales que ven **las mismas imágenes** (CIFAR-10) y tienen **la misma arquitectura**,
-pero cada una persigue un **objetivo distinto**. Luego se mide, capa por capa, qué tanto se
-parecen sus representaciones internas con CKA.
+neuronales que ven **las mismas imágenes** (CIFAR-10) pero cada una persigue un **objetivo
+distinto**, y eso se repite en **tres arquitecturas**. Luego se mide, capa por capa, qué tanto se
+parecen sus representaciones internas con CKA: dentro de cada arquitectura y entre arquitecturas.
 
 | Objetivo | Qué aprende a hacer | ¿Usa etiquetas? |
 |---|---|---|
@@ -17,9 +17,15 @@ parecen sus representaciones internas con CKA.
 Líneas base: cada objetivo se entrena con **dos semillas** (mismo objetivo, distinta
 inicialización: es el techo de parecido razonable) y hay dos **redes sin entrenar**.
 
-La red es un codificador convolucional de 4 bloques (~1.2 M parámetros): `bloque1`
-(32×32), `bloque2` (16×16), `bloque3` (8×8), `bloque4` (4×4) y `global` (promedio
-espacial). Lo que cambia entre objetivos es solo la cabeza que va encima.
+| Arquitectura | Qué es | Parámetros |
+|---|---|---|
+| CNN | 4 bloques de 2 convoluciones: 32×32 → 16×16 → 8×8 → 4×4 | 1.2 M |
+| ResNet | mismos anchos y resoluciones, el doble de capas y con atajos residuales | 2.8 M |
+| ViT | Vision Transformer: parches de 4×4 (64 fichas), 8 bloques de atención, dimensión 192 | 3.6 M |
+
+De cada red se miden 5 capas a cuartos de su profundidad (`bloque1` a `bloque4`) más `global`, el
+vector final. En el ViT, los bloques 1 a 4 son las salidas de sus bloques de atención 2, 4, 6 y 8.
+Dentro de una arquitectura, lo que cambia entre objetivos es solo la cabeza que va encima.
 
 ## Cómo correrlo
 
@@ -35,9 +41,10 @@ python graficas.py                    # figuras -> figs/
 
 * **Entrenamientos cortos y con checkpoint.** Cada red se guarda al final de cada época en
   `checkpoints/`. Si el proceso se corta, vuelve a correr `entrenar.py` y sigue donde se quedó.
-  `--max-minutos` lo detiene limpio al terminar una época. `--red rotacion_s0` entrena solo una.
+  `--max-minutos` lo detiene limpio al terminar una época. `--red vit-rotacion_s0` entrena solo una.
 * Usa la GPU si hay: `mps` en Mac con Apple Silicon, `cuda` en Colab, y si no, CPU.
-* Por omisión, 8 épocas por red (`EPOCAS` en `config.py`); son 12 redes.
+* Por omisión, 8 épocas por red (`EPOCAS` en `config.py`); son 14 redes por arquitectura (12 entrenadas
+  y 2 sin entrenar), 42 en total. `--arq vit` entrena solo una arquitectura.
 * En **Colab gratis**: sube la carpeta (o clona el repo), `pip install scipy` y corre los mismos
   tres comandos con el entorno en GPU. Guarda `checkpoints/` en Drive si quieres retomar.
 * `--sinteticos` en los tres scripts usa imágenes al azar: sirve solo para probar que el código corre.
