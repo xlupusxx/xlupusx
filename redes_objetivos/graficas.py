@@ -124,7 +124,7 @@ def fig_por_capa(capas, objetivos, por_obj, val):
         hi = np.array([np.nanmax(d) for d in datos])
         ax.fill_between(x, lo, hi, color=color, alpha=0.12, linewidth=0)
         ax.plot(x, med, color=color, lw=2, marker="o", ms=8, mec="white", mew=2, label=nombre)
-    ax.legend(frameon=False, loc="upper right", labelcolor=TINTA)
+    ax.legend(frameon=False, loc="lower left", labelcolor=TINTA)
     ax.set_xticks(x, [CAPA[c] for c in capas])
     ax.set_ylim(0, 1.02)
     ax.set_ylabel("CKA medio (franja: mínimo a máximo)")
