@@ -271,7 +271,7 @@ def fig_resumen(D, tipos):
 
 def main():
     C.FIGS.mkdir(exist_ok=True)
-    for viejo in C.FIGS.glob("*.png"):  # quita figuras con nombres de corridas anteriores
+    for viejo in C.FIGS.glob("[1-8]_*.png"):  # quita figuras con nombres de corridas anteriores
         viejo.unlink()
     D = Datos()
     for arq in D.arqs:

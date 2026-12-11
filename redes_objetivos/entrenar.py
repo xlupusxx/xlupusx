@@ -143,6 +143,9 @@ def main():
     ap.add_argument("--sinteticos", action="store_true", help="datos al azar, solo para probar el código")
     a = ap.parse_args()
 
+    if torch.cuda.is_available():  # en GPU NVIDIA (Colab, Azure): TF32 y autoajuste de cuDNN, mucho más rápido
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
     limite = time.time() + 60 * a.max_minutos if a.max_minutos else None
     datos = cargar(a.sinteticos)
     print(f"Dispositivo: {dispositivo()}  ·  {len(datos[0])} imágenes de entrenamiento")
