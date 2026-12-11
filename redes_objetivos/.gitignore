@@ -1,4 +1,4 @@
 datos/
-checkpoints/
-modelos/
+checkpoints*/
+modelos*/
 __pycache__/

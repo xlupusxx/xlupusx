@@ -151,13 +151,14 @@ def fig_sonda(D):
             y = [np.mean(acc[(arq, o, c)]) for c in C.CAPAS]
             ax.plot(x, y, color=COLOR[o], lw=2, marker="o", ms=7, mec="white", mew=2,
                     ls="--" if o == C.ALEATORIA else "-", label=NOMBRE[o])
-        ax.axhline(0.1, color=TINTA2, lw=1, ls=":")
-        ax.text(0, 0.11, "azar (10 %)", color=TINTA2, fontsize=8)
+        azar = 1 / C.N_CLASES
+        ax.axhline(azar, color=TINTA2, lw=1, ls=":")
+        ax.text(0, azar + 0.01, f"azar ({100 * azar:.1f} %)".replace(".0 %", " %"), color=TINTA2, fontsize=8)
         ax.set_xticks(x, [CAPA[c] for c in C.CAPAS])
         ax.set_ylim(0, 1)
         ax.grid(axis="y", color=REJILLA)
         ax.set_title(ARQ[arq], loc="left", color=TINTA, fontsize=11)
-    ejes[0].set_ylabel("precisión de una sonda lineal (clase CIFAR-10)")
+    ejes[0].set_ylabel(f"precisión de una sonda lineal ({C.N_CLASES} clases)")
     ejes[-1].legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5), labelcolor=TINTA)
     fig.suptitle("¿Cuánto de la clase del objeto se puede leer en cada capa?", x=0.01, ha="left",
                  color=TINTA, fontsize=12)
@@ -270,7 +271,7 @@ def fig_resumen(D, tipos):
 
 def main():
     C.FIGS.mkdir(exist_ok=True)
-    for viejo in C.FIGS.glob("*.png"):  # quita figuras con nombres de corridas anteriores
+    for viejo in C.FIGS.glob("[1-8]_*.png"):  # quita figuras con nombres de corridas anteriores
         viejo.unlink()
     D = Datos()
     for arq in D.arqs:

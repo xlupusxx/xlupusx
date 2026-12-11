@@ -1,4 +1,4 @@
-"""CIFAR-10 cargado entero en memoria, con aumentos hechos en lote en el dispositivo.
+"""CIFAR-10 (o Tiny ImageNet en la escala grande) cargado entero en memoria, con aumentos hechos en lote en el dispositivo.
 
 No usa DataLoader: así es rápido en laptop (mps/cpu) y en Colab (cuda) y no hay
 procesos hijos que se queden colgados.
@@ -8,7 +8,9 @@ import math
 import torch
 import torch.nn.functional as F
 
-from config import DATOS
+from config import DATASET, DATOS, LADO, N_CLASES
+
+URL_TINY = "http://cs231n.stanford.edu/tiny-imagenet-200.zip"
 
 CLASES = ["avión", "auto", "pájaro", "gato", "venado", "perro", "rana", "caballo", "barco", "camión"]
 
@@ -29,13 +31,16 @@ def cargar(sinteticos=False):
     """
     if sinteticos:
         g = torch.Generator().manual_seed(0)
-        xtr = torch.randint(0, 256, (3000, 3, 32, 32), dtype=torch.uint8, generator=g)
-        xte = torch.randint(0, 256, (1000, 3, 32, 32), dtype=torch.uint8, generator=g)
-        return xtr, torch.randint(0, 10, (3000,), generator=g), xte, torch.randint(0, 10, (1000,), generator=g)
+        xtr = torch.randint(0, 256, (3000, 3, LADO, LADO), dtype=torch.uint8, generator=g)
+        xte = torch.randint(0, 256, (1000, 3, LADO, LADO), dtype=torch.uint8, generator=g)
+        return (xtr, torch.randint(0, N_CLASES, (3000,), generator=g),
+                xte, torch.randint(0, N_CLASES, (1000,), generator=g))
 
-    cache = DATOS / "cifar10.pt"
+    cache = DATOS / f"{DATASET}.pt"
     if cache.exists():
         return torch.load(cache)
+    if DATASET == "tinyimagenet":
+        return _cargar_tiny(cache)
     import numpy as np
     from torchvision.datasets import CIFAR10
 
@@ -49,6 +54,47 @@ def cargar(sinteticos=False):
     return tuple(partes)
 
 
+def _cargar_tiny(cache):
+    """Tiny ImageNet: 200 clases, 500 imágenes de entrenamiento y 50 de validación por clase, 64x64.
+    La validación hace de conjunto de prueba (el de prueba oficial no trae etiquetas)."""
+    import io
+    import urllib.request
+    import zipfile
+
+    import numpy as np
+    from PIL import Image
+
+    DATOS.mkdir(parents=True, exist_ok=True)
+    zpath = DATOS / "tiny-imagenet-200.zip"
+    if not zpath.exists():
+        print("Descargando Tiny ImageNet (237 MB)...", flush=True)
+        tmp = zpath.with_suffix(".part")
+        urllib.request.urlretrieve(URL_TINY, tmp)
+        tmp.rename(zpath)
+    z = zipfile.ZipFile(zpath)
+    clases = sorted(z.read("tiny-imagenet-200/wnids.txt").decode().split())
+    indice = {c: i for i, c in enumerate(clases)}
+
+    def leer(nombre):
+        im = Image.open(io.BytesIO(z.read(nombre))).convert("RGB")
+        return np.asarray(im, dtype=np.uint8)
+
+    xtr, ytr = [], []
+    for n in z.namelist():
+        if n.startswith("tiny-imagenet-200/train/") and n.endswith(".JPEG"):
+            xtr.append(leer(n))
+            ytr.append(indice[n.split("/")[2]])
+    xte, yte = [], []
+    for linea in z.read("tiny-imagenet-200/val/val_annotations.txt").decode().splitlines():
+        archivo, wnid = linea.split("\t")[:2]
+        xte.append(leer(f"tiny-imagenet-200/val/images/{archivo}"))
+        yte.append(indice[wnid])
+    a_t = lambda xs: torch.from_numpy(np.stack(xs)).permute(0, 3, 1, 2).contiguous()
+    partes = (a_t(xtr), torch.tensor(ytr), a_t(xte), torch.tensor(yte))
+    torch.save(partes, cache)
+    return partes
+
+
 def a_float(x):
     return x.float() / 255.0
 
@@ -60,13 +106,14 @@ def a_grises(x):
 
 
 def aumento_simple(x):
-    """Recorte aleatorio con relleno de 4 píxeles + espejo horizontal."""
-    b = x.shape[0]
-    x = F.pad(x, (4, 4, 4, 4), mode="reflect")
-    i = torch.randint(0, 9, (b,), device=x.device)
-    j = torch.randint(0, 9, (b,), device=x.device)
-    filas = (i[:, None] + torch.arange(32, device=x.device))  # [B,32]
-    cols = (j[:, None] + torch.arange(32, device=x.device))
+    """Recorte aleatorio con relleno de 1/8 del lado (4 píxeles en 32x32) + espejo horizontal."""
+    b, lado = x.shape[0], x.shape[-1]
+    p = lado // 8
+    x = F.pad(x, (p, p, p, p), mode="reflect")
+    i = torch.randint(0, 2 * p + 1, (b,), device=x.device)
+    j = torch.randint(0, 2 * p + 1, (b,), device=x.device)
+    filas = (i[:, None] + torch.arange(lado, device=x.device))  # [B,lado]
+    cols = (j[:, None] + torch.arange(lado, device=x.device))
     x = x[torch.arange(b, device=x.device)[:, None, None, None],
           torch.arange(3, device=x.device)[None, :, None, None],
           filas[:, None, :, None], cols[:, None, None, :]]
@@ -78,7 +125,7 @@ def aumento_simclr(x):
     """Aumentos fuertes al estilo SimCLR: recorte con cambio de escala, espejo,
     variación de color y a veces grises."""
     b, dev = x.shape[0], x.device
-    # recorte aleatorio de 20-100% del área, reescalado a 32x32 con grid_sample
+    # recorte aleatorio de 20-100% del área, reescalado al tamaño original con grid_sample
     area = torch.empty(b, device=dev).uniform_(0.2, 1.0)
     razon = torch.exp(torch.empty(b, device=dev).uniform_(math.log(3 / 4), math.log(4 / 3)))
     sx = torch.sqrt(area * razon).clamp(max=1.0)

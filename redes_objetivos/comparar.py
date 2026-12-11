@@ -74,7 +74,7 @@ def sonda_lineal(f_tr, y_tr, f_te, y_te, dev, pasos=300):
     media, desv = f_tr.mean(0), f_tr.std(0) + 1e-6
     f_tr, f_te = ((f_tr - media) / desv).to(dev), ((f_te - media) / desv).to(dev)
     torch.manual_seed(0)
-    w = torch.nn.Linear(f_tr.shape[1], 10).to(dev)
+    w = torch.nn.Linear(f_tr.shape[1], C.N_CLASES).to(dev)
     opt = torch.optim.Adam(w.parameters(), lr=1e-2, weight_decay=1e-4)
     y_tr = y_tr.to(dev)
     for _ in range(pasos):
@@ -104,7 +104,7 @@ def main():
         print("Aviso: faltan por entrenar:", ", ".join(faltan))
 
     C.RESULTADOS.mkdir(parents=True, exist_ok=True)
-    (C.RAIZ / "modelos").mkdir(exist_ok=True)
+    C.MODELOS.mkdir(exist_ok=True)
     grams, sondas, entreno = [], [], []
     for r in redes:
         arq, objetivo, semilla = C.separar(r)
@@ -116,7 +116,7 @@ def main():
         red.load_state_dict(ck["modelo"])
         red = red.to(dev).eval()
         torch.save({k: v.half() if v.is_floating_point() else v for k, v in red.state_dict().items()},
-                   C.RAIZ / "modelos" / f"{r}.pt")
+                   C.MODELOS / f"{r}.pt")
         if ck["historial"]:
             h = ck["historial"][-1]
             entreno.append({"red": r, "arquitectura": arq, "objetivo": objetivo, "semilla": semilla, "epocas": h["epoca"],
