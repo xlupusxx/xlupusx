@@ -6,6 +6,7 @@ cada una (ver [README](README.md)).
 
 * **Parte 1**: la CNN sola. ¿Qué tanto se parecen los objetivos entre sí?
 * **Parte 2**: CNN, ResNet y ViT. ¿Pesa más el objetivo o la arquitectura?
+* **Parte 3**: las redes frente a neuronas reales de ratón y de mono.
 
 # Parte 1: una sola arquitectura (CNN)
 
@@ -212,11 +213,76 @@ entrenar.
 4. **Sin etiquetas también se llega cerca**: el contrastivo es, en las tres arquitecturas, lo más parecido a la
    red supervisada sin haber visto una sola etiqueta.
 
+# Parte 3: las redes frente al cerebro
+
+A las 42 redes se les mostraron las mismas imágenes que vieron dos animales mientras se registraban sus
+neuronas (en grises y reducidas a 32×32), y se comparó cada capa con cada área cerebral:
+
+* **Ratón**: [Allen Brain Observatory, Neuropixels](https://portal.brain-map.org/explore/circuits/visual-coding-neuropixels).
+  4 sesiones, 1 548 neuronas del tálamo visual (LGN) y de seis áreas de la corteza visual (V1, LM, RL, AL, PM y
+  AM), viendo 118 fotos naturales unas 50 veces cada una.
+* **Mono**: Majaj, Hong et al. 2015 (datos públicos de [Brain-Score](https://github.com/brain-score/vision)).
+  88 sitios de V4 y 168 de IT, el área que reconoce objetos. Se usaron 1 280 imágenes de 8 categorías de
+  objetos sobre fondos.
+
+La medida principal es **RSA**: se compara cómo ordena cada uno qué imágenes se parecen a cuáles. El resultado se
+divide entre el **techo de ruido**, es decir, cuánto se parece el cerebro a sí mismo entre dos mitades de las
+repeticiones. Los techos son altos (0.74 a 0.94), así que los datos son confiables. 1 sería una red tan parecida
+al cerebro como el cerebro a sí mismo.
+
+![mejor capa](figs/9_cerebro_mejor_capa_rsa.png)
+
+RSA dividido entre el techo, en la mejor capa de cada red (promedio de semillas y de las tres arquitecturas):
+
+| Objetivo | Ratón LGN | Ratón V1 | Ratón AM (área alta) | Mono V4 | Mono IT |
+|---|---|---|---|---|---|
+| Clasificación | 0.28 | 0.28 | **0.41** | 0.12 | 0.17 |
+| Contrastivo | 0.29 | **0.29** | 0.36 | **0.14** | **0.19** |
+| Rotación | 0.28 | 0.25 | 0.35 | 0.10 | 0.14 |
+| Autoencoder | 0.36 | 0.23 | 0.28 | 0.10 | 0.11 |
+| Quitar ruido | 0.35 | 0.25 | 0.30 | 0.10 | 0.12 |
+| Colorización | 0.36 | 0.25 | 0.31 | 0.11 | 0.12 |
+| Sin entrenar | **0.41** | 0.25 | 0.30 | 0.10 | 0.12 |
+
+## 8. Lo que sale
+
+1. **En las áreas altas ganan los objetivos de "distinguir".** En IT del mono, el contrastivo (0.19) y la
+   clasificación (0.17) superan a todas las redes de reconstrucción y a las sin entrenar (0.11–0.12). En AM, el
+   área más alta del ratón, gana la clasificación (0.41). Es la misma frontera entre familias que separaba a las
+   redes entre sí, y aparece también frente al cerebro.
+2. **El contrastivo es el que más se parece al mono**, en V4 y en IT, aunque nunca vio una etiqueta. Coincide
+   con lo que se ha publicado con redes grandes: los objetivos auto-supervisados igualan o superan a la
+   clasificación como modelos de la corteza visual.
+3. **En el tálamo del ratón (LGN) gana la red sin entrenar** (0.41), seguida de las de reconstrucción. Lo que
+   llega del ojo se parece más a filtros sencillos de bordes y contraste que a cualquier cosa aprendida.
+4. **La jerarquía se respeta.** La capa de la red que mejor coincide va subiendo con el área: LGN casi siempre
+   con el bloque 1, las áreas corticales del ratón entre los bloques 2 y 3, V4 alrededor del bloque 3, e IT
+   entre los bloques 3 y 4, la más profunda de todas.
+
+![jerarquía](figs/11_cerebro_jerarquia.png)
+
+![por capa](figs/10_cerebro_por_capa.png)
+
+## Cuidado con estos números
+
+* **Los valores absolutos son bajos**, sobre todo en el mono (0.10–0.20 del techo). Es lo esperado: las redes son
+  chicas y ven imágenes de 32×32, y las del mono se grabaron a 256×256 con objetos pequeños dentro. La escala
+  grande (64×64 y redes del doble de ancho) va justamente a eso.
+* **Las diferencias entre objetivos son pequeñas en el ratón** (0.25–0.41) y una red sin entrenar ya llega
+  bastante lejos. El ratón tiene visión de baja resolución y menos jerárquica que la del mono, así que esto
+  también es lo esperado.
+* La red de colorización vio en entrenamiento imágenes en grises y las demás en color, pero aquí todas ven grises.
+* En el ViT, las redes de reconstrucción y rotación quedan muy por debajo de las convolucionales en casi todas
+  las áreas. Con clasificación y contrastivo queda a la par.
+
+Los números completos están en `resultados/cerebro.csv` y los techos en `resultados/cerebro_techo.csv`. La
+versión con CKA en lugar de RSA está en `figs/9_cerebro_mejor_capa_cka.png`.
+
 ## Límites y siguientes pasos
 
 * Son redes chicas (1.2 a 3.6 M de parámetros), de 8 épocas, y un solo conjunto de datos de 32×32. Las conclusiones
   son sobre este experimento, no sobre todas las redes. La escala grande (64×64, Tiny ImageNet, redes del doble de
-  ancho) y la comparación con el cerebro del ratón y del mono están en camino.
+  ancho) está en camino.
 * Algunas ResNet tardaron 20 a 65 minutos en vez de 3 a 5, porque la GPU del Mac se frenaba cuando se apagaba la
   pantalla. No cambia los resultados, solo el tiempo.
 * Solo hay dos semillas por objetivo, así que no hay barras de error sobre la diagonal.
